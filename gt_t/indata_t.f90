@@ -1,41 +1,22 @@
+!
 ! Copyright or © or Copr. Marco Pala (February 24, 2022)
-
-! e-mail:  marco.pala@c2n.upsaclay.fr ;  marco.pala@cnrs.fr
-
-! This software is a computer program whose purpose is 
-! to perform self-consistent simulations of nanosystems with a full ab initio approach
-! by using the density functional theory and the non-equilibrium Green's function method.
-
-! This software is governed by the CeCILL license under French law and
-! abiding by the rules of distribution of free software.  You can use, 
-! modify and/ or redistribute the software under the terms of the CeCILL
-! license as circulated by CEA, CNRS and INRIA at the following URL
-! "http://www.cecill.info". 
-
-! As a counterpart to the access to the source code and rights to copy,
-! modify and redistribute granted by the license, users are provided only
-! with a limited warranty and the software's author, the holder of the
-! economic rights, and the successive licensors have only limited liability. 
-
-! In this respect, the user's attention is drawn to the risks associated
-! with loading,  using,  modifying and/or developing or reproducing the
-! software by the user in light of its specific status of free software,
-! that may mean  that it is complicated to manipulate,  and  that  also
-! therefore means  that it is reserved for developers  and  experienced
-! professionals having in-depth computer knowledge. Users are therefore
-! encouraged to load and test the software's suitability as regards their
-! requirements in conditions enabling the security of their systems and/or 
-! data to be ensured and,  more generally, to use and operate it in the 
-! same conditions as regards security. 
-
+! DPIA, University of Udine, Italy
+! e-mail: marco.pala@uniud.it
+!
+! This software is a computer program whose purpose is
+! to perform self-consistent simulations of nanosystems with
+! the non-equilibrium Green's function method.
+!
+! This file is distributed under the terms of the GNU General Public License.
+! See the file 'License' in https://www.gnu.org/licenses/gpl-3.0.txt
+!
 ! The fact that you are presently reading this means that you have had
-! knowledge of the CeCILL license and that you accept its terms.
-
+! knowledge of the license and that you accept its terms.
+!
 MODULE indata
-  !
+
   USE static
-  use omp_lib
-  !
+
   IMPLICIT NONE
 
   SAVE
@@ -114,7 +95,7 @@ MODULE indata
   INTEGER,  allocatable :: gate_xi(:), gate_xf(:), gate_z(:)
   REAL(DP), allocatable :: gate_pot(:)
 
-  LOGICAL  :: onlyT, NO_SC, Jz
+  LOGICAL  :: onlyT, NO_SC
   LOGICAL  :: in_pot, in_sol
   LOGICAL  :: magnetic
 
@@ -131,21 +112,21 @@ MODULE indata
   INTEGER  :: MAX_ITER_INNER
   REAL(DP) :: ERROR_OUTER
   INTEGER  :: MAX_ITER_OUTER
-  REAL(DP) :: alphapot       
-  REAL(DP) :: TEMP     
-  REAL(DP) :: N_C,N_V
+  REAL(DP) :: alphapot  
+  REAL(DP) :: N_C,N_V      
+  REAL(DP) :: TEMP
   INTEGER  :: NKT
 
-  INTEGER  :: nband,nband_c,nband_v,nk1,MM,ni,nf,nkx,nqx,Nk,nkyz,nky,nkz,nmod,nmodes_ph
+  INTEGER  :: nband,nband_c,nband_v,nk1,MM,ni,nf,nkx,nkx0,nqx,Nk,nkyz,nnkyz,nmk,nky,nkz,nmod,nmodes_ph
   INTEGER  :: nx, ny, nz, NKGt, NMODES
   INTEGER  :: Nrx,Nry,Nrz,ngt,npol,Ncy,Ncz,Ncx_D
-  integer,  allocatable :: Nez(:), Ney(:), Nex(:), nband_val(:), off_k_nvb(:)
+  integer,  allocatable :: Nez(:), Ney(:), Nex(:), nband_val(:), ind_mk(:)
   real(dp)              :: dx, dy, dz
-  REAL(DP), ALLOCATABLE :: kx(:), ky(:), kz(:), Kyz(:), KGt(:,:), k_vec(:,:), KGt_kyz(:,:,:), kq_vec(:,:) 
+  REAL(DP), ALLOCATABLE :: kx(:), ky(:), kz(:), Kyz(:), KGt(:,:), k_vec(:,:),kq_vec(:,:), KGt_kyz(:,:,:)
   REAL(DP), ALLOCATABLE :: deg_kx(:), deg_ky(:), deg_kz(:), deg_kyz(:), kv_max(:,:), kc_min(:,:), off_set(:)
 
-  LOGICAL,  ALLOCATABLE :: k_selec(:)
-  LOGICAL               :: phonons, dfpt!, vec_field_new, vec_field_old
+  LOGICAL,  ALLOCATABLE :: k_selec(:),modes_selec(:)
+  LOGICAL               :: phonons, uni_phonons, dfpt 
   
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   
@@ -154,28 +135,31 @@ MODULE indata
   end type I_BLOCKS
   type(I_blocks),allocatable :: ind_bnd(:,:)
   
+  type J_BLOCKS
+     integer, allocatable :: J(:,:)
+  end type J_BLOCKS
+  type(J_blocks),allocatable :: ind_basis(:,:)
+  
   type N_BLOCKS
      real(dp), allocatable :: N(:)
   end type N_BLOCKS
-  type(N_blocks),allocatable :: ind_kx(:,:)
+  type(N_blocks),allocatable :: kx_vec(:,:)
   
   type H_blocks
      complex(dp), allocatable :: H(:,:)
   end type H_blocks
   type(H_blocks),allocatable :: HL(:,:), TL(:,:), ULCBB(:,:),  psibb(:,:)
-  type(H_blocks),allocatable :: Si_m05(:,:), Si_p05(:,:), Si(:,:), psipsi(:,:), dzpsipsi(:,:),  dxpsipsi(:,:)
-   
+  type(H_blocks),allocatable :: Si_m05(:,:), Si_p05(:,:), Si(:,:), psipsi(:,:)
   
   type M_blocks
      COMPLEX(DP), ALLOCATABLE :: M(:,:,:)
   end type M_blocks
   type(M_blocks),allocatable :: el_ph_mtrx(:,:,:,:)
-!  type(M_blocks),allocatable :: dzpsipsi(:,:)
 
   type K_tensor
      complex(dp), allocatable :: K(:,:,:,:)
   end type K_tensor
-  type(k_tensor),allocatable :: U_PSI(:,:), PSI_charge(:,:), AJ(:,:), BJ(:,:), CJ(:,:)
+  type(k_tensor),allocatable :: PSI_charge(:,:)
   
 
   
@@ -194,6 +178,8 @@ MODULE indata
   REAL(DP) :: Eop
   INTEGER  :: Nop_g
   REAL(DP) :: Dop_g
+  INTEGER  :: Nop_so
+  REAL(DP) :: Dop_so
   INTEGER  :: Nsub,Nomp,Nomp_PP
   REAL(DP) :: Dac, Dac_e
   REAL(DP) :: Dac_h
@@ -201,7 +187,8 @@ MODULE indata
   REAL(DP) :: SCBA_alpha
   REAL(DP) :: SCBA_tolerance
   INTEGER  :: SCBA_max_iter
-
+  INTEGER  :: in_bnd, fi_bnd
+  
   REAL(DP) :: VGMIN
   REAL(DP) :: VGMAX
   REAL(DP) :: DELTAVG
@@ -218,9 +205,10 @@ MODULE indata
   REAL(DP) :: DIEL_OX
   REAL(DP) :: DIEL_O2
   
-  CHARACTER(LEN=200) :: outdir
-  CHARACTER(LEN=200) :: inputdir
-  CHARACTER(LEN=200) :: input_file_DFPT
+  CHARACTER(LEN=130) :: outdir
+  CHARACTER(LEN=130) :: inputdir
+  CHARACTER(LEN=130) :: input_file_DFPT
+  CHARACTER(LEN=130) :: input_kpoints
 
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -270,13 +258,13 @@ MODULE indata
        &  chtype,                              &
        &  DIEL_SC,                             &      
        &  DIEL_OX,                             &     
-       &  DIEL_O2,     	                       &     
-       &  N_C, N_V	   
+       &  DIEL_O2,                             &     
+       &  N_C, N_V	   	   
   NAMELIST /indata_dimensionality/             &
        &  Ncy,                                 &
        &  Ncz,                                 &
        &  nqx,                                 &
-       &  nkx,                                 &
+       &  nkx,nkx0,                            &
        &  Nky,                                 &
        &  Nkz
   NAMELIST /indata_basis/                      &
@@ -300,10 +288,13 @@ MODULE indata
        &  Nomp,                                &
        &  Nomp_PP
   NAMELIST /indata_energy/                     &
-       &  dfpt,                                &
+       &  dfpt, in_bnd, fi_bnd,                &
+       &  uni_phonons,                         &
        &  Eop,                                 &
        &  Nop_g,                               &
        &  Dop_g,                               &
+       &  Nop_so,                              &
+       &  Dop_so,                              &
        &  Dac,                                 &
        &  Nsub,                                &
        &  SCBA_alpha,                          &
@@ -317,20 +308,21 @@ MODULE indata
        &  in_pot,                              &   
        &  in_sol,                              &
        &  source_sol, channel_sol, drain_sol,  &
-       &  onlyT, NO_SC, Jz,                     &
+       &  onlyT, NO_SC,                        &
        &  VGMIN,                               &
        &  VGMAX,                               &
        &  DELTAVG,                             & 
        &  VDMIN,                               &
        &  VDMAX,                               &
        &  DELTAVD,                             &
-       &  BZMIN,                               &
-       &  BZMAX,                               &
-       &  DELTABZ,                             &
+!       &  BZMIN,                               &
+!       &  BZMAX,                               &
+!       &  DELTABZ,                             &
        &  workgate                         
- NAMELIST /indata_inout/                       &
-       &  outdir, inputdir,                    &
-       &  input_file_DFPT
+  NAMELIST /indata_inout/                       &
+       &  outdir, inputdir,                     &
+       &  input_file_DFPT,                      &
+       &  input_kpoints
 
 
 CONTAINS
@@ -358,7 +350,8 @@ CONTAINS
     WRITE(*,*)'NKX=',NKx
     WRITE(*,*)'NKY=',NKY
     WRITE(*,*)'NKZ=',NKZ
-    
+
+    allocate(kx(1:nkx))
     allocate(ky(1:nky))
     allocate(kz(1:nkz))
     
@@ -381,7 +374,6 @@ CONTAINS
 !    vec_field_old=.FALSE.
     NO_SC=.false.
     onlyT=.false.
-    Jz=.false.
     in_pot=.false.
     in_sol=.false.
     dfpt=.false.
@@ -398,7 +390,8 @@ CONTAINS
     spacer=0
     num_mat=1
     num_reg=1 
-    num_het=0 
+    num_het=0
+    uni_phonons=.true.
     top_gate=.false.
     bot_gate=.false.
     lft_gate=.false.
@@ -410,11 +403,11 @@ CONTAINS
     DIEL_SC=1.0d0
     DIEL_OX=1.0d0
     DIEL_O2=1.0d0
-    N_C = 5.4d15; N_V = 2.0d15  ! default for bulk Si
+    N_C = 5.4d18; N_V = 2.0d18  ! default values
     ncy=1
     ncz=1
     nqx=5
-    nkx=2
+    nkx=2; nkx0=nkx
     nky=1
     nkz=1
     source_dop_val  = 0.0d20
@@ -426,7 +419,7 @@ CONTAINS
     MAX_ITER_OUTER=30
     alphapot=1.0_dp
     Nomp=1
-    Nomp_PP = Nomp
+    Nomp_PP = 0
     Dop_g=0.0_dp
     Nop_g=1
     Dac=0.0_dp
@@ -437,16 +430,16 @@ CONTAINS
     SCBA_tolerance=1.0d-3
     eta=1.0d-6
     TEMP=300.0_dp
-    NUMBZ=1
+    NUMBZ=0
     BZMIN=0.0_dp
     BZMAX=0.0_dp
-    Deltabz=1.0_dp
-    Deltavg=1.0_dp
-    Deltavd=1.0_dp
+    DELTABZ=1.0d0
     source_sol=0.0_dp
     channel_sol=0.0_dp
     drain_sol=0.0_dp
-!!!!!!!!!!!!!!!!!!!!!!!!!!    
+    
+!!!!!!!!!!!!!!!!!!!!!!!!!!
+    
     
     READ(*,NML=indata_mesh)
     READ(*,NML=indata_lenghts)
@@ -555,27 +548,28 @@ CONTAINS
     write(*,*)comment
     NKyz=nky*nkz
     write(*,*)'Nkyz',Nkyz
+    NNKYZ=NCY*NCZ
+    write(*,*)'NNKYZ',NNkyz
     allocate(k_vec(3,Nkyz))
-    allocate(off_k_nvb(Nkyz))
+    allocate(kq_vec(3,NNkyz))
+    allocate(ind_mk(Nkyz))
     allocate(k_selec(NKyz))
-    off_k_nvb=0
+    ind_mk=0
+    nmk=0
     do iz=1,nkz
        do iy=1,nky
           l = iy + (iz-1)*nky
           read(*,*) k_vec(2,l), k_vec(3,l), k_selec(l)  !!!!!, off_k_nvb(l)
+          write(*,*) k_vec(2,l), k_vec(3,l), k_selec(l)
+          if(k_selec(l)) then
+             nmk=nmk+1
+             ind_mk(l)=nmk
+          end if
        end do
     end do
-
-    !allocate(kq_vec(3,nqx*Nkyz))
-    !do iz=1,nkz
-    !   do iy=1,nky
-    !      l = iy + (iz-1)*nky
-    !      kq_vec(2,1+(l-1)*nkx)= k_vec(2,l)
-    !      kq_vec(3,1+(l-1)*nkx)= k_vec(3,l)
-    !   end do
-    !end do
-    
-    magnetic=.FALSE.
+    write(*,*)'NMK=',nmk
+  
+    magnetic='F'
     updw='ni'
     READ(*,NML=indata_basis)
     if(magnetic)then
@@ -596,53 +590,37 @@ CONTAINS
        read(*,*)j,nm_mat(j),nband_val(j),off_set(j)
        write(*,*)j,nm_mat(j),nband_val(j),off_set(j)
     end do
-   
+    fi_bnd=nm_mat(1);in_bnd=1
     READ(*,NML=indata_cell)
 
     write(*,*)  'ac1 =',ac1
     write(*,*)  'ac2 =',ac2
     write(*,*)  'ac3 =',ac3
     
-    allocate(AJ(Nkyz,num_mat)) 
-    allocate(BJ(Nkyz,num_mat)) 
-    allocate(CJ(Nkyz,num_mat))  
-    allocate(HL(Nkyz,num_mat))    
-    allocate(TL(NKyz,num_mat+num_het))
-    allocate(ULCBB(NKyz,num_mat))
+    allocate(HL(NMk,num_mat))    
+    allocate(TL(NMK,num_mat+num_het))
+    allocate(ULCBB(NMK,num_mat))
     allocate(PSIBB(NKyz,num_mat))
-    allocate(U_PSI(NKyz,num_mat))
-    allocate(PSI_charge(NKyz,num_mat))
-    allocate(Si(Nkyz,num_mat))   
-    allocate(Si_p05(Nkyz,num_mat))  
-    allocate(Si_m05(Nkyz,num_mat))
-    allocate(psipsi(Nkyz,num_mat))     
-    allocate(dxpsipsi(Nkyz,num_mat))    
-    allocate(dzpsipsi(Nkyz,num_mat))   
-    !
+   !!!! allocate(U_PSI(NKyz,num_mat))
+    allocate(Si(NMK,num_mat))   
+    allocate(Si_p05(NMK,num_mat))  
+    allocate(Si_m05(NMK,num_mat))  
+
+    allocate(PSI_charge(NMK,num_mat))
+    allocate(psipsi(NMK,num_mat))
+    
     deltax=ac1/dble(Ndeltax)
     deltay=ac2/dble(Ndeltay)
     deltaz=ac3/dble(Ndeltaz)
     write(*,*)'deltax=',deltax
     write(*,*)'deltay=',deltay
     write(*,*)'deltaz=',deltaz
-    !
+
     READ(*,NML=indata_convergence)
     READ(*,NML=indata_energy)
     READ(*,NML=indata_stimulus)
-    if(DELTAVG == 0.0_dp)then
-       print*, "INPUT ERROR: DELTAVG cannot be zero!"
-       stop
-    end if
-    if(DELTAVD == 0.0_dp)then
-       print*, "INPUT ERROR: DELTAVD cannot be zero!"
-       stop
-    end if
-    if(DELTABZ == 0.0_dp)then
-       print*, "INPUT ERROR: DELTABZ cannot be zero!"
-       stop
-    end if
     READ(*,NML=indata_inout)
-    !
+
     write(*,*) 'Channel height  (no ox)=',tsc_h*deltaz
     write(*,*) 'Channel width (no ox)=',tsc_w*deltay 
     write(*,*) 'Channel length =',gate_len*deltax
@@ -680,14 +658,16 @@ CONTAINS
     if(phonons) allocate(el_ph_mtrx(NKyz,Nqx,NKyz,num_mat))
     
 !    if(phonons)then
-       allocate(ind_kx(NKyz,num_mat))
+       allocate(kx_vec(NKyz,num_mat))
        allocate(ind_bnd(NKyz,num_mat))
-       if (phonons .and. dfpt) allocate(ind_q(nqx,nkyz))
+       if (dfpt) allocate(ind_q(nqx,nkyz))
+       if (dfpt) allocate(ind_basis(nkyz,num_mat))
 !    end if
     
     write(*,*)'VGS inputs:',  VGMIN,   VGMAX,   DELTAVG
     write(*,*)'VDS inputs:', VDMIN,VDMAX,DELTAVD
-    
+
+    if(Nomp_PP==0)Nomp_PP=Nomp
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   IF((mod(tsc_h-tsc_h,2).ne.0).or.(mod(tsc_w-tsc_w,2).ne.0))STOP "Error in structure declaration"
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1221,16 +1201,10 @@ END SUBROUTINE indata_CONNECTIVITY
  INTEGER,  INTENT(IN)  :: ny
  INTEGER,  INTENT(IN)  :: nz
  INTEGER,  INTENT(IN)  :: lwork
- INTEGER               :: ii,x_index,y_index,z_index
+ INTEGER               :: ii,ig,x_index,y_index,z_index
 
  potA=0.0_dp
  
-!call omp_set_num_threads(Nomp) !!! this sets the environment variable
-!!$omp parallel default(none) &
-!!$omp private(ii,x_index,y_index,z_index) &
-!!$omp shared (nx,ny,nz,which,potelectr,potelectr11,potelectr12,num_add_gate,gate_pot,map,potB,potA)
-!!
-!!$omp do
  DO ii=0, nx*ny*nz-1
 
  x_index=ii/(ny*nz) +1
@@ -1252,10 +1226,6 @@ END SUBROUTINE indata_CONNECTIVITY
  END IF
  
  END DO
-!!$omp end do nowait
-!
-! !$omp end parallel
- 
 !!!! IMPOSE NEUMANN conditions for the potential seen by the GREEN module
   pota(1:NX,1,1:NZ)  = pota(1:NX,2,1:NZ)
   pota(1:NX,NY,1:NZ) = pota(1:NX,NY-1,1:NZ)
@@ -1279,12 +1249,6 @@ END SUBROUTINE indata_CONNECTIVITY
 
  rhoA=0.0_dp
  
-! call omp_set_num_threads(Nomp) !!! this sets the environment variable
-!!$omp parallel default(none) &
-!!$omp private(ii,x_index,y_index,z_index) &
-!!$omp shared (nx,ny,nz,map,which,rhoB,rhoA)
-!
-!!$omp do
  DO ii=0, nx*ny*nz-1
 
  x_index=ii/(ny*nz) +1
@@ -1296,9 +1260,7 @@ END SUBROUTINE indata_CONNECTIVITY
  END IF
  
  END DO
-!!$omp end do nowait
-!!$omp end parallel
- 
+
  END SUBROUTINE inverse_map_charge
 
  SUBROUTINE map_charge(rhoA,rhoB,which,map,nx,ny,nz,lwork)
@@ -1315,25 +1277,17 @@ END SUBROUTINE indata_CONNECTIVITY
 
  rhoA=0.0_dp
 
-! call omp_set_num_threads(Nomp) !!! this sets the environment variable
-!!$omp parallel default(none) &
-!!$omp private(ii,x_index,y_index,z_index) &
-!!$omp shared (nx,ny,nz,map,which,rhoB,rhoA)
-!
-!!$omp do
  DO ii=0, nx*ny*nz-1
 
- x_index=ii/(ny*nz) + 1
- y_index=mod(mod(ii,ny*nz),ny) + 1
- z_index=mod(ii,ny*nz)/ny + 1
+ x_index=ii/(ny*nz) +1
+ y_index=mod(mod(ii,ny*nz),ny) +1
+ z_index=mod(ii,ny*nz)/ny +1
  
  IF(which(ii).le.0)THEN
     rhoA(map(ii))=rhoB(x_index,y_index,z_index)
  END IF
  
  END DO
-!!$omp end do nowait
-!!$omp end parallel
 
  END SUBROUTINE map_charge
 
@@ -1358,29 +1312,14 @@ END SUBROUTINE indata_CONNECTIVITY
  INTEGER                :: ll, nn, ii
  INTEGER                :: checked(0:lwork-1)
 
-! call omp_set_num_threads(Nomp) !!! this sets the environment variable
- 
  checked=0
 
-!!$omp parallel default(none) &
-!!$omp private(ii) &
-!!$omp shared (nx,ny,nz,econd,map,which,potB,potA)
-!
-!!$omp do
  DO ii=0, nx*ny*nz-1
     IF(which(ii).le.0)THEN
        potA(map(ii))=potB(map(ii))+econd 
     endif
  enddo
-!!$omp end do nowait
-!!$omp end parallel
 
- 
-!!$omp parallel default(none) &
-!!$omp private(ll,nn) &
-!!$omp shared (numel,DIEL_OX,DIEL_O2,epsilon3D,which_ord,list_ord,checked,shift,potA)
-!
-!!$omp do
  DO ll=0, numel-1
     
     IF((epsilon3D(ll).eq.DIEL_0*DIEL_OX).or.(epsilon3D(ll).eq.DIEL_0*DIEL_O2))THEN
@@ -1398,8 +1337,6 @@ END SUBROUTINE indata_CONNECTIVITY
        END DO
     END IF
  END DO
-!!$omp end do nowait
-!!$omp end parallel
  
 END SUBROUTINE shift_potential
 
@@ -1452,34 +1389,33 @@ SUBROUTINE invertR(A,n,np)
   INTEGER, DIMENSION(np) :: ipiv
   REAL(DP), dimension(np,np) :: A
   REAL(DP), dimension(np*np) :: work
-
-
+  
   CALL dgetrf(n,n,A,n,ipiv,info)
   CALL dgetri(n,A,n,ipiv,work,np*np,info)
-
+  
 END SUBROUTINE invertR
 
 
 SUBROUTINE SUB_DEF_Z0(Mi,Mf,ny,A,subband)
 
   implicit none
-  integer  ,intent(in)     :: ny,mi,mf
+  integer                  :: ny,mi,mf
   real(dp)                 :: subband(1:(Mf-Mi+1))
   complex(dp)              :: A(1:NY,1:NY),Uii(1:NY,1:Mf-Mi+1)
-  integer                  :: INFO, n
+  integer                  :: INFO, inm
   integer, allocatable     :: iwork(:), supp(:)
   complex(dp), allocatable :: work(:)
   real(dp), allocatable    :: rwork(:)
   REAL(DP), EXTERNAL       :: DLAMCH
 
-  
+
   allocate(WORK(20*ny))
   allocate(RWORK(24*ny))
   allocate(IWORK(10*ny))
   allocate(Supp(2*ny))
-  n=Mf-Mi+1
-  call ZHEEVR('N','I','U',ny,A,ny,0.0d0,0.0d0,mi,mf,2*DLAMCH('S'),&
-       n,subband,Uii,ny,SUPP,WORK,20*ny,RWORK,24*ny,IWORK,10*ny,INFO)
+  inm = Mf-Mi+1
+  call ZHEEVR('N','I','U',ny,A,ny,0.0_dp,0.0_dp,mi,mf,2*DLAMCH('S'),&
+       inm,subband,Uii,ny,SUPP,WORK,20*ny,RWORK,24*ny,IWORK,10*ny,INFO)
   
   deallocate(work)
   deallocate(rwork)
@@ -1512,11 +1448,10 @@ end function stringa
 
 SUBROUTINE SUB_DEF_Z_GEN(Mi,Mf,ny,A,C,subband,U)
 implicit none
-integer,intent(in) :: ny,mi,mf
+integer :: ny,mi,mf
 real(dp) :: subband(1:(Mf-Mi+1))
-complex(dp) :: A(1:NY,1:NY),B(1:NY,1:NY),C(1:NY,1:NY)
-complex(dp) :: U(1:NY,1:(Mf-Mi+1))
-integer :: INFO,n
+complex(dp) :: A(1:NY,1:NY),B(1:NY,1:NY),C(1:NY,1:NY),U(1:NY,1:(Mf-Mi+1))
+integer :: INFO, inm
 integer, allocatable :: iwork(:),ifail(:)
 complex(dp), allocatable :: work(:)
 real(dp), allocatable :: rwork(:)
@@ -1529,8 +1464,8 @@ allocate(RWORK(7*ny))
 allocate(IWORK(5*ny))
 allocate(ifail(ny))
 
-n=Mf-Mi+1
-call zhegvx(1,'V','I','U',ny,A,ny,B,ny,0.0d0,0.0d0,mi,mf,2*DLAMCH('S'),n,subband,U,ny,WORK,20*ny,RWORK,IWORK,ifail,INFO )
+inm = Mf-Mi+1
+call zhegvx(1,'V','I','U',ny,A,ny,B,ny,0.0_dp,0.0_dp,mi,mf,2*DLAMCH('S'),inm,subband,U,ny,WORK,20*ny,RWORK,IWORK,ifail,INFO )
 
 deallocate(ifail)
 deallocate(work)
@@ -1546,10 +1481,10 @@ END SUBROUTINE SUB_DEF_Z_GEN
 
 SUBROUTINE SUB_DEF_Z0_GEN(Mi,Mf,ny,A,C,subband)
 implicit none
-integer,intent(in) :: ny,mi,mf
+integer :: ny,mi,mf
 real(dp) :: subband(1:(Mf-Mi+1))
 complex(dp) :: A(1:NY,1:NY),B(1:NY,1:NY),C(1:NY,1:NY),U(1:NY,1:(Mf-Mi+1))
-integer :: INFO,n
+integer :: INFO, inm
 integer, allocatable :: iwork(:),ifail(:)
 complex(dp), allocatable :: work(:)
 real(dp), allocatable :: rwork(:)
@@ -1562,8 +1497,10 @@ allocate(RWORK(7*ny))
 allocate(IWORK(5*ny))
 allocate(ifail(ny))
 
-n=Mf-Mi+1
-CALL ZHEGVX (1,'N','I','U',ny,A,ny,B,ny,0.0d0,0.0d0,mi,mf,2*DLAMCH('S'), n, subband,U,ny,work,20*ny,rwork,iwork,ifail,info)
+!call  ZPOTRF('U', Ny, B, ny, INFO)
+!write(*,*)'info2 =',info
+inm = Mf-Mi+1
+CALL ZHEGVX (1,'N','I','U',ny,A,ny,B,ny,0.0_dp,0.0_dp,mi,mf,2*DLAMCH('S'), inm, subband,U,ny,work,20*ny,rwork,iwork,ifail,info)
 
 deallocate(ifail)
 deallocate(work)
@@ -1583,19 +1520,20 @@ implicit none
 integer :: ny,mi,mf
 real(dp) :: subband(1:(Mf-Mi+1))
 complex(dp) :: A(1:NY,1:NY),U(1:NY,1:(Mf-Mi+1))
-integer :: INFO,n
+integer :: INFO, inm !,LWORK
 integer, allocatable :: iwork(:), supp(:)
 complex(dp), allocatable :: work(:)
 real(dp), allocatable :: rwork(:)
 REAL(DP), EXTERNAL :: DLAMCH
 
+
 allocate(WORK(20*ny))
 allocate(RWORK(24*ny))
 allocate(IWORK(10*ny))
 allocate(Supp(2*ny))
+inm = Mf-Mi+1
 
-n=Mf-Mi+1
-call ZHEEVR('V','I','U',ny,A,ny,0.0d0,0.0d0,mi,mf,2*DLAMCH('S'),n,subband,U,ny,SUPP,WORK,20*ny,RWORK,24*ny,IWORK,10*ny,INFO)
+call ZHEEVR('V','I','U',ny,A,ny,0.0_dp,0.0_dp,mi,mf,2*DLAMCH('S'),inm,subband,U,ny,SUPP,WORK,20*ny,RWORK,24*ny,IWORK,10*ny,INFO)
 
 deallocate(work)
 deallocate(rwork)
@@ -1608,39 +1546,6 @@ if (INFO.ne.0)then
 endif     
 
 END SUBROUTINE SUB_DEF_Z
-
-
-SUBROUTINE SUB_DEF_0(Mi,Mf,ny,A,subband)
-
-  implicit none
-  integer,intent(in)     :: ny,mi,mf
-  real(dp)    :: subband(1:(Mf-Mi+1))
-  complex(dp) :: A(1:NY,1:NY),Uii(1:NY,1:Mf-Mi+1)
-  integer     :: INFO,n
-  integer, allocatable     :: iwork(:), supp(:)
-  complex(dp), allocatable :: work(:)
-  real(dp), allocatable    :: rwork(:)
-  REAL(DP), EXTERNAL       :: DLAMCH
-  
-  allocate(WORK(20*ny))
-  allocate(RWORK(24*ny))
-  allocate(IWORK(10*ny))
-  allocate(Supp(2*ny))
-
-  n=Mf-Mi+1
-  call ZHEEVR('N','I','U',ny,A,ny,0.0d0,0.0d0,mi,mf,2*DLAMCH('S'),&
-       n,subband,Uii,ny,SUPP,WORK,20*ny,RWORK,24*ny,IWORK,10*ny,INFO)
-
-  deallocate(work)
-  deallocate(rwork)
-  deallocate(supp)
-  deallocate(iwork)
-  if (INFO.ne.0)then
-     write(*,*)'SEVERE WARNING: SUB_DEF HAS FAILED. INFO=',INFO
-     stop
-  endif
-  
-END SUBROUTINE SUB_DEF_0
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   

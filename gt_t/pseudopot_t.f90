@@ -1,36 +1,18 @@
+!
 ! Copyright or © or Copr. Marco Pala (February 24, 2022)
-
-! e-mail:  marco.pala@c2n.upsaclay.fr ;  marco.pala@cnrs.fr
-
-! This software is a computer program whose purpose is 
-! to perform self-consistent simulations of nanosystems with a full ab initio approach
-! by using the density functional theory and the non-equilibrium Green's function method.
-
-! This software is governed by the CeCILL license under French law and
-! abiding by the rules of distribution of free software.  You can use, 
-! modify and/ or redistribute the software under the terms of the CeCILL
-! license as circulated by CEA, CNRS and INRIA at the following URL
-! "http://www.cecill.info". 
-
-! As a counterpart to the access to the source code and rights to copy,
-! modify and redistribute granted by the license, users are provided only
-! with a limited warranty and the software's author, the holder of the
-! economic rights, and the successive licensors have only limited liability. 
-
-! In this respect, the user's attention is drawn to the risks associated
-! with loading,  using,  modifying and/or developing or reproducing the
-! software by the user in light of its specific status of free software,
-! that may mean  that it is complicated to manipulate,  and  that  also
-! therefore means  that it is reserved for developers  and  experienced
-! professionals having in-depth computer knowledge. Users are therefore
-! encouraged to load and test the software's suitability as regards their
-! requirements in conditions enabling the security of their systems and/or 
-! data to be ensured and,  more generally, to use and operate it in the 
-! same conditions as regards security. 
-
+! DPIA, University of Udine, Italy
+! e-mail: marco.pala@uniud.it
+!
+! This software is a computer program whose purpose is
+! to perform self-consistent simulations of nanosystems with
+! the non-equilibrium Green's function method.
+!
+! This file is distributed under the terms of the GNU General Public License.
+! See the file 'License' in https://www.gnu.org/licenses/gpl-3.0.txt
+!
 ! The fact that you are presently reading this means that you have had
-! knowledge of the CeCILL license and that you accept its terms.
-
+! knowledge of the license and that you accept its terms.
+!
 MODULE Pseudopot_so_gen
 
   USE static
@@ -48,22 +30,22 @@ implicit none
   
 character(len=80) :: comment
 integer(k15), allocatable :: miller_2D(:,:)
-integer                   :: i,ikx,iyz,jyz,irr,nu,xx,ii,j,l,k,m,n,nn,ll,nrx0,ncell,m1,ix,jx,iy,iz
-integer                   :: nm,nadd,nbnd,ngmax,n2,n3,jgt,ip,im,jj,kk,iq,nksq
-
+integer                   :: i,ikx,iyz,jyz,imyz,jmyz,irr,ixx,ik,nu,ii,j,l,k,m,n,mm,nn,ll,nrx0,ncell,m1,ix,jx,iy,iz
+integer                   :: ios,nm,nadd,nbnd,ngmax,n2,n3,jgt,igt,ip,im,jj,kk,iq,nksq
+integer, allocatable      :: indt(:)
 real(dp)                  :: a_1(3),a_2(3),a_3(3)
 real(dp)                  :: b_1(3),b_2(3),b_3(3)
-real(dp)                  :: vec(3), t0, a0
+real(dp)                  :: vec(3),t0,a0
 real(dp)                  :: Ecutoff,refec,refev,tmp1,tmp2,tmp3
 real(dp),    allocatable  :: E(:), KGt(:,:), Gx(:), bb_ev(:), bb_ec(:), hkl(:,:)
 real(dp),    allocatable  :: xk(:,:), kread(:,:)
 
 complex(dp), allocatable  :: el_ph_mat(:,:,:,:)
-complex(dp), allocatable  :: A(:,:),B(:,:),C(:,:),U(:,:),Uk(:,:)
+complex(dp), allocatable  :: A(:,:),B(:,:),C(:,:),D(:,:,:),U(:,:),Uk(:,:)
 complex(dp), allocatable  :: HLL(:,:),TLL(:,:),HLLL(:,:),TLLL(:,:) 
-!complex(dp), allocatable  :: dens_z(:,:,:), dens_yz(:,:,:),
+!complex(dp), allocatable  :: dens_z(:,:,:), dens_yz(:,:,:), tmp_vec(:)
 complex(dp), allocatable  :: dens_x(:,:,:,:), dens_xyz(:,:,:,:)
-complex(dp)               :: zdotc
+complex(dp)               :: tmp, zdotc
 
 real(4) :: t1,t2
 
@@ -180,7 +162,7 @@ if(mod(nrx,nrx0)/=0)then
    stop
 end if
 write(*,*)'ncell',ncell,ncell/2
-write(*,*)'NRX',nrx,'NRY',nry,'NRZ',nrz
+write(*,*)'NRX',nrx,nrx0,'NRY',nry,'NRZ',nrz
 write(*,*)'max miller_2D 2',maxval(miller_2D(2,:))
 write(*,*)'max miller_2D 3',maxval(miller_2D(3,:))
 
@@ -202,9 +184,9 @@ Dy=a_2(2)/dble(nry)
 Dz=a_3(3)/dble(nrz)
 
 
-write(*,*)'a0/Dx',a0/Dx,'Dx',Dx
-write(*,*)'a0/Dy',a0/Dy,'Dy',Dy
-write(*,*)'a0/Dz',a0/Dz,'Dz',Dz
+write(*,*)'a0/Dx',a0/Dx,Dx
+write(*,*)'a0/Dy',a0/Dy,Dy
+write(*,*)'a0/Dz',a0/Dz,Dz
 
     nx=nrx-1
     ny=nry-1
@@ -245,14 +227,11 @@ write(*,*)'a0/Dz',a0/Dz,'Dz',Dz
        stop
     end if
     
-    allocate(kc_min(Nkyz,num_mat))
-    allocate(kv_max(Nkyz,num_mat))
+    allocate(kc_min(NMK,num_mat))
+    allocate(kv_max(NMK,num_mat))
     write(*,*)'NPOL=',npol
 
-    write(*,*)'Nex',Nex
-    write(*,*)'Ney',Ney
-    write(*,*)'Nez',Nez
-    
+!!!!stop
 
 do iyz=1,Nkyz  ! Loops over the transverse k vectors
 !if(k_selec(iyz))then
@@ -264,17 +243,48 @@ do iyz=1,Nkyz  ! Loops over the transverse k vectors
 !end if
 end do
 
-
-
 do iyz=1,Nkyz
 if(k_selec(iyz))then
-   
+   imyz=ind_mk(iyz)
 do im=1,num_mat
    nm=NM_mat(im)
 
-   allocate(ULCBB(iyz,im)%H(Nrx*NGt*npol,NM_mat(im)))
+   allocate(ULCBB(imyz,im)%H(Nrx*NGt*npol,NM_mat(im)))
    allocate(PSIBB(iyz,im)%H(Nrx*NGt*npol,NM_mat(im)))
    NM=NM_mat(im)
+
+   if(allocated(indt))deallocate(indt)
+   allocate(indt(nm))
+   if (dfpt) then
+      j=0
+      do ix=1,nkx0 !!! for bands varying from 1 to (in_bnd-1), it assumes that the number of kx is nkx0
+         do n=1,(in_bnd-1)
+            j=j+1
+            indt(j)=j
+         end do
+      end do
+      do ix=1,nkx !!! for bands varying from in_bnd to fi_bnd, it assumes that the number of kx is nkx
+         do n=1, (fi_bnd-in_bnd+1)
+            j=j+1 
+!!!indt((in_bnd-1)*nkx0 + n + (ix-1)*(NM-(in_bnd-1)*nkx0)/nkx)=j
+            indt(j)=(in_bnd-1)*nkx0 + n + (ix-1)*(NM-(in_bnd-1)*nkx0)/nkx       
+         end do
+      end do
+      do n=(fi_bnd-in_bnd+1)+1, (NM-(in_bnd-1)*nkx0)/nkx
+         do ix=1,nkx
+            j=j+1 
+            indt(j)=(in_bnd-1)*nkx0 + n + (ix-1)*(NM-(in_bnd-1)*nkx0)/nkx
+         end do
+      end do
+   else
+      do j=1,nm
+         indt(j)=j
+      end do
+   end if
+   !do j=1,nm
+   !   print*,j,indt(j)
+   !end do
+   !stop
    allocate(A(nrx*ngt*npol,NM))
    
    if(magnetic)then
@@ -294,19 +304,91 @@ do im=1,num_mat
          end do
       end do
    end do
-  ! if(phonons)then
-      allocate( ind_kx( iyz,im)%n(NM) )
-      ind_kx( iyz,im)%n=0.0_dp
-      allocate( ind_bnd(iyz,im)%i(NM) )
+   allocate(B(nrx*ngt*npol,NM))
+   do j=1,nm
+      B(1:nrx*ngt*npol,j)=A(1:nrx*ngt*npol,indt(j))
+   end do
+   A=B; deallocate(B)
+   !if(phonons)then
+      allocate( kx_vec( iyz, im)%n(NM) )
+      kx_vec( iyz, im)%n=0.0_dp
+      allocate( ind_bnd(iyz, im)%i(NM) )
       ind_bnd(iyz,im)%i=0
-      
       do j=1,NM
-         read(13,*)i,ind_kx(iyz,im)%n(j),ind_bnd(iyz,im)%i(j)
+         read(13,*)i,kx_vec(iyz,im)%n(j),ind_bnd(iyz,im)%i(j)
       end do
-  ! end if
+      !
+      allocate(E(NM))
+      do j=1,NM
+         E(j)=kx_vec(iyz,im)%n(indt(j))
+      end do
+      kx_vec(iyz,im)%n=E ;
+      do j=1,NM
+         E(j)=ind_bnd(iyz,im)%i(indt(j))
+      end do
+      ind_bnd(iyz,im)%i=int(E)
+      deallocate(E)
+      !
+   !end if
+   
+ !  do j=1,nm
+ !     print*,indt(j),j,kx_vec(iyz,im)%n(j),ind_bnd(iyz,im)%i(j)
+ !  end do
+ !  print*,1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx
+   
+   !stop
+   allocate(psipsi(imyz,im)%H(NM_mat(im),NM_mat(im)))
+   do i=1,nm
+      do j=1,nm
+         psipsi(imyz,im)%H(i,j) = dot_product(A(:,j),A(:,i))
+      end do
+   end do
+   
    close(13)
-  
+       
+   if(dfpt)then
 
+      OPEN( unit = 11, file = TRIM(input_kpoints), status='old', iostat=ios)
+            
+      if (ios /= 0) then
+         print*, "Error opening kpoints file", ios
+         stop
+      end if
+     
+      READ(11,*) ii
+      if (ii /= nkx*nky) then
+         print*, 'pb with declared nkx*nky. Stopping the job',ii
+         stop
+      end if
+      if(mod(ii,nkyz) /= 0)then
+         write(*,*)'pb w nkx. Stopping the job'
+         stop
+      end if
+      
+      nkx=ii/nkyz
+      
+      WRITE(*,*)"The kx values of the UCRBF basis are the following:" 
+      DO ii = 1, nkx
+         READ(11,*)  kx(ii)      
+         write(*,*)ii,'kx=',kx(ii),nkx
+!!! CHECK
+         if(ii > 1)then
+            if(abs(kx(ii)-kx(ii-1)) <1.0d-3)then
+               write(*,*)'pb w kx. Stopping the job'
+               stop
+            end if
+         end if
+!!! end check
+      END DO
+      CLOSE(11)
+
+      !check
+!      if(mod(nm,nkx)/=0)then
+!         write(*,*)'pb w nkx and nm: NM is not multiple of nkx. Stopping the job',nm,nkx
+!         stop
+!      end if
+   
+end if
    !!! debugging line
 !!$if(allocated(C))deallocate(C)
 !!$allocate(C(NM,NM))
@@ -327,28 +409,12 @@ do im=1,num_mat
 !!$deallocate(C)
    !!end debugging lines
    
-   allocate(psipsi(iyz,im)%H(NM_mat(im),NM_mat(im)))
-   do i=1,nm
-      do j=1,nm
-         psipsi(iyz,im)%H(i,j) = dot_product(A(:,j),A(:,i))
-      end do
-   end do
-
-!!$   do i=1,nm
-!!$      do j=1,nm
-!!$         write(19,*)i,j,abs(psipsi(iyz,im)%H(i,j))
-!!$      end do
-!!$       write(19,*)
-!!$    end do
-!!$    stop
-
-   
-   allocate(Si_p05(iyz,im)%H(NM_mat(im),NM_mat(im)))
-   allocate(Si_m05(iyz,im)%H(NM_mat(im),NM_mat(im)))
-   allocate(Si(iyz,im)%H(NM_mat(im),NM_mat(im)))
+   allocate(Si_p05(imyz,im)%H(NM_mat(im),NM_mat(im)))
+   allocate(Si_m05(imyz,im)%H(NM_mat(im),NM_mat(im)))
+   allocate(Si(imyz,im)%H(NM_mat(im),NM_mat(im)))
    allocate(C(NM,NM))
    call ZGEMM('c','n',NM,NM,nrx*ngt*npol,alpha,A,nrx*ngt*npol,A,nrx*ngt*npol,beta,C,NM)
-   Si(iyz,im)%H=C  !(C+transpose(dconjg(C)))/2.0_dp
+   Si(imyz,im)%H=(C+transpose(dconjg(C)))/2.0_dp
 
 
 !do i=1,NM
@@ -361,10 +427,11 @@ do im=1,num_mat
    
    deallocate(C)
    
-   call A_POWER( 0.5_dp,nm,Si(iyz,im)%H,Si_p05(iyz,im)%H)
-   call A_POWER(-0.5_dp,nm,Si(iyz,im)%H,Si_m05(iyz,im)%H)
+   call A_POWER( 0.5_dp,nm,Si(imyz,im)%H,Si_p05(imyz,im)%H)
+   call A_POWER(-0.5_dp,nm,Si(imyz,im)%H,Si_m05(imyz,im)%H)
 
-   ULCBB(iyz,im)%H=A   !!! this is the matrix containing the URBFs
+!!!!!!!!!  call ortonorma(nrx*ngt*npol,NM,A,ULCBB(iyz,im)%H)
+   ULCBB(imyz,im)%H=A   !!! this is the matrix containing the URBFs
 !!!!!!!!!
    if(phonons)then
       PSIBB(iyz,im)%H=A !!! I am stocking the psi to rebuild the unk
@@ -373,7 +440,7 @@ do im=1,num_mat
             do ix=1,Nrx
                PSIBB(iyz,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,j)=&
                     A(1+(ix-1)*ngt+(ip-1)*Ngt*nrx:ngt+(ix-1)*ngt+(ip-1)*Ngt*nrx,j)&
-                    *exp(-dcmplx(0.0_dp,1.0_dp)*ind_kx(iyz,im)%n(j)*2.0_dp*pi*dble(ix-1)/dble(Nrx))
+                    *exp(-dcmplx(0.0_dp,1.0_dp)*kx_vec(iyz,im)%n(j)*2.0_dp*pi*dble(ix-1)/dble(Nrx))
             end do
          end do
       end do
@@ -387,11 +454,12 @@ end do
 
 
 do iyz=1,Nkyz
-if(k_selec(iyz))then
+   if(k_selec(iyz))then
+      imyz=ind_mk(iyz)
 do im=1,num_mat
    nm=NM_mat(im)
    write(*,*)iyz,'im',im,nm
-   allocate(HL(iyz,im)%H(NM_mat(im),NM_mat(im)))
+   allocate(HL(imyz,im)%H(NM_mat(im),NM_mat(im)))
    if(magnetic)then
    open(unit=13,file=TRIM(inputdir)//'H00_'//TRIM(updw)//'_nkyz_'//TRIM(STRINGA(iyz))//'_nmat_'//TRIM(STRINGA(im))//'.dat',status='unknown')
    write(*,*)'reading ',TRIM(inputdir)//'H00_'//TRIM(updw)//'_nkyz_'//TRIM(STRINGA(iyz))//'_nmat_'//TRIM(STRINGA(im))//'.dat'
@@ -402,19 +470,28 @@ do im=1,num_mat
    do i=1,nm
       do j=1,nm
          read(13,'(2e25.15)')tmp1,tmp2
-         if(i>=j)            HL(iyz,im)%H(i,j)=dcmplx(tmp1,tmp2)
+         if(i>=j)            HL(imyz,im)%H(i,j)=dcmplx(tmp1,tmp2)
       end do
    end do
    do i=1,nm
       do j=1,nm
-           if(i<j) HL(iyz,im)%H(i,j)=conjg(HL(iyz,im)%H(j,i))
+           if(i<j) HL(imyz,im)%H(i,j)=dconjg(HL(imyz,im)%H(j,i))
       end do
    end do
    close(13)
-   !HL(iyz,im)%H=(HL(iyz,im)%H+transpose(dconjg(HL(iyz,im)%H)))/2.0_dp
-   HL(iyz,im)%H = HL(iyz,im)%H + off_set(im)*Si(iyz,im)%H  !!! offset of the material
+   allocate(B(NM,NM),A(NM,NM))
+   A=HL(imyz,im)%H
+   do i=1,nm
+      do j=1,nm
+         B(i,j)=A(indt(i),indt(j))
+      end do
+   end do
+   HL(imyz,im)%H=B; deallocate(A,B)
+   !
+   !
+   HL(imyz,im)%H = HL(imyz,im)%H + off_set(im)*Si(imyz,im)%H  !!! offset of the material
    write(*,*)im,'offset=',off_set(im)
-   allocate(TL(iyz,im)%H(NM_mat(im),NM_mat(im)))   !!! H10
+   allocate(TL(imyz,im)%H(NM_mat(im),NM_mat(im)))   !!! H10
    nm=NM_mat(im)
    if(magnetic)then
       open(unit=13,file=TRIM(inputdir)//'H01_'//TRIM(updw)//'_nkyz_'//TRIM(STRINGA(iyz))//'_nmat_'//TRIM(STRINGA(im))//'.dat',status='unknown')
@@ -431,7 +508,16 @@ do im=1,num_mat
       end do
    end do
    close(13)
-   TL(iyz,im)%H=transpose(dconjg(A))!!! this transforms H01 into H10
+   !
+   allocate(B(NM,NM))
+   do i=1,nm
+      do j=1,nm
+         B(i,j)=A(indt(i),indt(j))
+      end do
+   end do
+   A=B; deallocate(B)
+   !
+   TL(imyz,im)%H=transpose(dconjg(A))!!! this transforms H01 into H10
    deallocate(A)
 end do
 
@@ -451,15 +537,24 @@ if(num_het > 0)then
          end do
       end do
       close(13)
-      allocate(TL(iyz,l)%H(NM_mat(mat_r(im)),NM_mat(mat_l(im)))) !!! H10 for the HJ
-      TL(iyz,l)%H=transpose(dconjg(A)) !!!! H01 -> H10
+      !
+      allocate(B(NM,NM))
+      do i=1,nm
+         do j=1,nm
+            B(i,j)=A(indt(i),indt(j))
+         end do
+      end do
+      A=B; deallocate(B)
+      !
+      allocate(TL(imyz,l)%H(NM_mat(mat_r(im)),NM_mat(mat_l(im)))) !!! H10 for the HJ
+      TL(imyz,l)%H=transpose(dconjg(A)) !!!! H01 -> H10
       deallocate(A)
    end do
 
 end if
    
 
-n=120
+n=60
 allocate(bb_ev(n+1),bb_ec(n+1))
 
 do im=1,num_mat
@@ -469,18 +564,20 @@ do im=1,num_mat
    
    allocate(E(M))
    allocate(A(NM,NM),HLLL(NM,NM),TLLL(NM,NM),C(NM,NM))
-   HLLL=HL(iyz,im)%H
-   TLLL=TL(iyz,im)%H
-   C=Si(iyz,im)%H
+   HLLL=HL(imyz,im)%H
+   TLLL=TL(imyz,im)%H
+   C=Si(imyz,im)%H
    
-
-!do i=1,NM
-!   do j=1,NM
-!      write(700+iyz,*)i,j,abs(C(i,j))
-!   end do
-!   write(700+iyz,*)
-!end do
-!close(700+iyz)
+!!$do i=1,NM
+!!$   do j=1,NM
+!!$      write(700+iyz,*)i,j,dble(C(i,j))
+!!$      write(800+iyz,*)i,j,dimag(C(i,j))
+!!$   end do
+!!$   write(700+iyz,*)
+!!$   write(800+iyz,*)
+!!$end do
+!!$close(700+iyz)
+!!$close(800+iyz)
 
    do ikx=1,n+1
       A=HLLL+TLLL*exp(cmplx(0.0_dp,1.0_dp)*dble(ikx-1-n/2)/dble(n)*2.0_dp*pi)+&
@@ -509,22 +606,22 @@ do im=1,num_mat
    end do
 
 
-kc_min(iyz,im) = 0.0_dp
-kv_max(iyz,im) = 0.0_dp
+kc_min(imyz,im) = 0.0_dp
+kv_max(imyz,im) = 0.0_dp
 refec= 1.0d3
 refev=-1.0d3
 do ikx=n/2+1,n
    if(bb_ec(ikx) <= refec) then
       refec=bb_ec(ikx)
-      kc_min(iyz,im)=dble(ikx-1-n/2)/dble(n)
+      kc_min(imyz,im)=dble(ikx-1-n/2)/dble(n)
    end if
    if(bb_ev(ikx) >= refev) then
       refev=bb_ev(ikx)
-      kv_max(iyz,im)=dble(ikx-1-n/2)/dble(n)
+      kv_max(imyz,im)=dble(ikx-1-n/2)/dble(n)
    end if
 end do
-write(*,*)iyz,im,'kc_min',kc_min(iyz,im),refec
-write(*,*)iyz,im,'kv_max',kv_max(iyz,im),refev
+write(*,*)iyz,im,'kc_min',kc_min(imyz,im),refec
+write(*,*)iyz,im,'kv_max',kv_max(imyz,im),refev
 deallocate(hkl)
 
 end do
@@ -552,6 +649,8 @@ end if
 end do ! endo do iyz
 
 
+
+
 if(.not. onlyT .or. phonons )then
 
 if(.not.allocated(Uk)) allocate(Uk(NGt*npol,(nry)*(nrz)))
@@ -566,9 +665,7 @@ do im=1,num_mat
 
    do iyz=1,Nkyz
       if(k_selec(iyz))then
-      
-     !!! allocate(U_psi(iyz,im)%K(1:NM_mat(im)*NM_mat(im),1:(Ndeltay+1),1:(Ndeltaz+1),1:Nrx))
-      
+      imyz = ind_mk(iyz)
       
 !!!! INTERPOLATION ON THE COARSE GRID
      
@@ -586,13 +683,8 @@ do im=1,num_mat
 
      ! allocate(D(1:NM_mat(im)*NM_mat(im),1:(Ndeltay+1),1:(Ndeltaz+1),1:Nrx))!proxy of U_psi
       allocate(U(Nrx*NGt*npol,NM_mat(im)))!proxy of ULCBB
-      U=ULCBB(iyz,im)%H
-if (Jz) then
-   allocate(dzpsipsi(iyz,im)%H(nrz,NM_mat(im)*NM_mat(im)))
-   dzpsipsi(iyz,im)%H=0.0_dp
-!allocate(dxpsipsi(iyz,im)%H(nrz,NM_mat(im)*NM_mat(im)))
-!dxpsipsi(iyz,im)%H=0.0_dp
-end if
+      U=ULCBB(imyz,im)%H
+     
       !call omp_set_num_threads(Nomp_PP)
       allocate(dens_xyz(nm,nrx,ndeltay+1,ndeltaz+1))
       dens_xyz=0.0_dp
@@ -601,7 +693,7 @@ end if
       !allocate(D(NM,(nry)*(nrz)))
 
       !$omp parallel default(none) private(ix,iy,iz,ip,i,j,k,jj,kk,jgt,A,B,tmp1,tmp2) &
-      !$omp shared(nm,nrx,nry,nrz,ndeltax,ndeltay,nex,ndeltaz,npol,ngt,xx,ney,nez,Uk,U,dens_xyz,im,iyz,Jz,dzpsipsi)
+      !$omp shared(nm,nrx,nry,nrz,ndeltax,ndeltay,nex,ndeltaz,npol,ngt,ney,nez,Uk,U,dens_xyz,im,imyz)
       allocate(A(NM,(nry)*(nrz)))
       allocate(B(NM,ngt*npol))
       
@@ -642,25 +734,25 @@ end if
 !!$         end do
 !!$         write(3000+100*im+iyz,*)
          
-      if (Jz) then      
-         do iy=1,nry
-               do i=1,NM
-                  do j=1,NM
-                     
-                     do iz=1,nrz-1
-                        dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM)=dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM) + &
-                             (conjg( A(j,iy+(iz-1)*(nry)) )*(A(i,iy+(iz)*(nry)) - A(i,iy+(iz-1)*(nry))) &
-                             - conjg( A(j,iy+(iz)*(nry)) - A(j,iy+(iz-1)*(nry)) )*A(i,iy+(iz-1)*(nry)))
-                     end do
-                     iz=nrz
-                     dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM)=dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM) + &
-                          (conjg( A(j,iy+(iz-1)*(nry)) )*(A(i,iy+(0)*(nry)) - A(i,iy+(iz-1)*(nry))) &
-                          - conjg( A(j,iy+(0)*(nry)) - A(j,iy+(iz-1)*(nry)) )*A(i,iy+(iz-1)*(nry)))
-                     
-               end do
-            end do
-         end do
-      end if
+!!$      if (Jz) then      
+!!$         do iy=1,nry
+!!$               do i=1,NM
+!!$                  do j=1,NM
+!!$                     
+!!$                     do iz=1,nrz-1
+!!$                        dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM)=dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM) + &
+!!$                             (conjg( A(j,iy+(iz-1)*(nry)) )*(A(i,iy+(iz)*(nry)) - A(i,iy+(iz-1)*(nry))) &
+!!$                             - conjg( A(j,iy+(iz)*(nry)) - A(j,iy+(iz-1)*(nry)) )*A(i,iy+(iz-1)*(nry)))
+!!$                     end do
+!!$                     iz=nrz
+!!$                     dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM)=dzpsipsi(iyz,im)%H(iz,i+(j-1)*NM) + &
+!!$                          (conjg( A(j,iy+(iz-1)*(nry)) )*(A(i,iy+(0)*(nry)) - A(i,iy+(iz-1)*(nry))) &
+!!$                          - conjg( A(j,iy+(0)*(nry)) - A(j,iy+(iz-1)*(nry)) )*A(i,iy+(iz-1)*(nry)))
+!!$                     
+!!$               end do
+!!$            end do
+!!$         end do
+!!$      end if
 !         if( ix == 1 ) C = A
 !         if( ix == 2 ) D = A
          
@@ -753,15 +845,15 @@ do i=1,nm
       end do
    end do
 end do
-allocate(psi_charge(iyz,im)%K(NM_mat(im)*NM_mat(im), Ndeltax, Ndeltay+1, Ndeltaz+1))
-psi_charge(iyz,im)%K=0.0_dp
+allocate(psi_charge(imyz,im)%K(NM_mat(im)*NM_mat(im), Ndeltax, Ndeltay+1, Ndeltaz+1))
+psi_charge(imyz,im)%K=0.0_dp
 
 do i=1,nm
    do j=1,nm
 do iz = 1, ndeltaz+1
 do iy = 1, ndeltay+1
 do ix = 1, ndeltax
-      psi_charge(iyz,im)%K(i+(j-1)*NM, ix, iy, iz) =  conjg(dens_x(j,ix,iy,iz)) * dens_x(i,ix,iy,iz)
+      psi_charge(imyz,im)%K(i+(j-1)*NM, ix, iy, iz) =  conjg(dens_x(j,ix,iy,iz)) * dens_x(i,ix,iy,iz)
    end do
 !do iz = 1, ndeltaz+1
 !do iy = 1, ndeltay+1
@@ -769,7 +861,7 @@ do ix = 1, ndeltax
 !   do k = 1, ndeltax
 !      do kk=1,Nex(k)
 !         ix=ix+1
-!         psi_charge(iyz,im)%K(i+(j-1)*NM, k, iy, iz) = psi_charge(iyz,im)%K(i+(j-1)*NM, k, iy, iz) + &  
+!         psi_charge(imyz,im)%K(i+(j-1)*NM, k, iy, iz) = psi_charge(imyz,im)%K(i+(j-1)*NM, k, iy, iz) + &  
 !              ( conjg(dens_xyz(j,ix,iy,iz))*dens_xyz(i,ix,iy,iz) )/dble(Nex(k))
 !      end do
 !   end do
@@ -784,8 +876,8 @@ end do
   ! tmp1=0.0_dp
   ! tmp2=0.0_dp
   ! do i=1,NM*NM
-   !   tmp1=tmp1 + dble(psi_charge(iyz,im)%K(i, ix, iy, iz))
-   !   tmp2=tmp2 + dimag(psi_charge(iyz,im)%K(i, ix, iy, iz))
+   !   tmp1=tmp1 + dble(psi_charge(imyz,im)%K(i, ix, iy, iz))
+   !   tmp2=tmp2 + dimag(psi_charge(imyz,im)%K(i, ix, iy, iz))
    !end do
    !write(4000+100*im+iyz,*)ix,iz,sqrt(tmp1**2+tmp2**2)
 !end do!
@@ -793,29 +885,6 @@ end do
 !end do
 !end do
 write(*,*)'interpolation done'
-!!stop
-!do i=1,nm
-!do j=1,nm
-!do iz = 1, ndeltaz
-!   do iy = 1, ndeltay
-!      do ix = 1, ndeltax
-!         dzpsipsi(iyz,im)%H(i+(j-1)*NM,iz)=dzpsipsi(iyz,im)%H(i+(j-1)*NM,iz) + &
-!              conjg(dens_x(j,ix,iy,iz))*dens_x(i,ix,iy,iz+1)/dble(ndeltay*ndeltax)
-!      end do
-!   end do   
-!end do
-!do iz = 1, ndeltaz
-!   do iy = 1, ndeltay
-!      do ix = 1, ndeltax-1
-!         dxpsipsi(iyz,im)%H(i+(j-1)*NM,iz)=dxpsipsi(iyz,im)%H(i+(j-1)*NM,iz) + &
-!              conjg(dens_x(j,ix,iy,iz))*dens_x(i,ix+1,iy,iz)/dble(ndeltay*ndeltax)
-!      end do
-!      dxpsipsi(iyz,im)%H(i+(j-1)*NM,iz)=dxpsipsi(iyz,im)%H(i+(j-1)*NM,iz) + &
-!           conjg(dens_x(j,ndeltax,iy,iz))*dens_x(i,1,iy,iz)/dble(ndeltay*ndeltax)
-!   end do   
-!end do
-!end do
-!end do
 
 deallocate(dens_xyz)
 deallocate(dens_x)
@@ -921,21 +990,22 @@ t2=SECNDS(t1)
 WRITE(*,*)'Time spent to compute the interpolation (s)',t2
 
  
-if(iyz==1)then
+if(imyz==1)then
+   
    allocate(E(NM))
    allocate(A(NM,NM),HLL(NM,NM),TLL(NM,NM),C(NM,NM))
-   HLL=HL(iyz,im)%H
-   TLL=TL(iyz,im)%H
-   C=SI(iyz,im)%H
+   HLL=HL(imyz,im)%H
+   TLL=TL(imyz,im)%H
+   C=SI(imyz,im)%H
 
-   A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kc_min(iyz,im)*2.0_dp*pi)+&
-        transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kc_min(iyz,im)*2.0_dp*pi)
+   A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kc_min(imyz,im)*2.0_dp*pi)+&
+        transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kc_min(imyz,im)*2.0_dp*pi)
    call SUB_DEF_Z0_GEN(1,NM,NM,A,C,E) !!!call SUB_DEF_Z(1,NM,NM,A,E,B)
    ref_ec(im)=E(nband_val(im)+1)
    write(*,*)'ref_ec at the first Kyz = ',nband_val(im)+1,ref_ec(im)
 if (nband_val(im)>0)then
-   A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kv_max(iyz,im)*2.0_dp*pi)+&
-        transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kv_max(iyz,im)*2.0_dp*pi)
+   A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kv_max(imyz,im)*2.0_dp*pi)+&
+        transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kv_max(imyz,im)*2.0_dp*pi)
    call SUB_DEF_Z0_GEN(1,NM,NM,A,C,E) !!!call SUB_DEF_Z(1,NM,NM,A,E,B)
    ref_ev(im)=E(nband_val(im))
 end if
@@ -954,20 +1024,21 @@ end do ! end do iyz
 
 do iyz=1,Nkyz
    if(k_selec(iyz))then
+      imyz=ind_mk(iyz)
       allocate(E(NM))
       allocate(A(NM,NM),HLL(NM,NM),TLL(NM,NM),C(NM,NM))
-      HLL=HL(iyz,im)%H
-      TLL=TL(iyz,im)%H
-      C=SI(iyz,im)%H
+      HLL=HL(imyz,im)%H
+      TLL=TL(imyz,im)%H
+      C=SI(imyz,im)%H
       
-      A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kc_min(iyz,im)*2.0_dp*pi)+&
-           transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kc_min(iyz,im)*2.0_dp*pi)
+      A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kc_min(imyz,im)*2.0_dp*pi)+&
+           transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kc_min(imyz,im)*2.0_dp*pi)
       call SUB_DEF_Z0_GEN(1,NM,NM,A,C,E) 
       ref_ec(im)=E(nband_val(im)+1)
       write(*,*)'ref_ec at the first Kyz =',nband_val(im)+1,ref_ec(im)
       if (nband_val(im)>0)then
-         A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kv_max(iyz,im)*2.0_dp*pi)+&
-              transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kv_max(iyz,im)*2.0_dp*pi)
+         A=HLL+TLL*exp(cmplx(0.0_dp,1.0_dp)*kv_max(imyz,im)*2.0_dp*pi)+&
+              transpose(dconjg(TLL))*exp(cmplx(0.0_dp,-1.0_dp)*kv_max(imyz,im)*2.0_dp*pi)
          call SUB_DEF_Z0_GEN(1,NM,NM,A,C,E) 
          ref_ev(im)=E(nband_val(im))
       end if
@@ -987,6 +1058,7 @@ write(*,*)
 write(*,*)'Computing the el-ph matrix'
 t1=SECNDS(0.0)
 
+
 if(dfpt)then 
 !!! this part implements the use of el-ph matrix elements computed by QE within the DFPT. This is a work in progress, its use is for developpers and is not yet completely tested. 
 
@@ -996,9 +1068,30 @@ write(*,*)
 write(*,*)'WARNING: this is a work in progress, still to be tested' 
 write(*,*)
 
-open(unit=13,file=TRIM(input_file_DFPT),status='unknown')
+open(unit=13,file=TRIM(input_file_DFPT),status='unknown',iostat = ios)
+if( ios/= 0 )then
+   write(*,*)'DFPT file not found. Stopping the simulation.'
+   stop
+end if
 read(13,'(A)') comment !'nbnd='
-read(13,'(I)')nbnd
+read(13,'(I)') nbnd
+if(nm/nkx > nbnd)then
+   write(*,*)'pb w nm: NM must be <= NBND*NKX'
+   write(*,*)'stopping the simulation...'
+   stop
+end if
+
+do iyz = 1, Nkyz
+allocate( ind_basis(iyz, im)%j(nbnd,nkx) )
+ind_basis(iyz,im)%j = 0
+do j = 1, NM
+   ix= ind_kx(kx_vec(iyz,im)%n(j))
+   i = ind_bnd(iyz,im)%i(j)
+   ind_basis(iyz, im)%j(i,ix) = j
+   write(*,*)'indice basis',iyz,j,i,ix
+end do
+end do
+!stop
 write(*,*)comment, nbnd
 read(13,'(A)') comment !'nmodes='
 read(13,'(I)')nqmodes
@@ -1010,17 +1103,20 @@ nadd=nqs
 
 allocate(x_q(3,nqs))
 allocate(omega_q(nqs,nqmodes))
-allocate(el_ph_mat(nqs, nqmodes, nbnd, nbnd))
+omega_q=0.0_dp
+allocate(el_ph_mat(nqx*nkx*nkyz, nqmodes, nbnd, nbnd))
 el_ph_mat=0.0_dp
-
 
 read(13,'(a)') comment ! 'q-points:'
 write(*,*) comment
 read(13,*) ((x_q(i, j), i = 1, 3), j = 1, nqs)
-write(*,*) ((x_q(i, j), i = 1, 3), j = 1, nqs)
+!write(*,*) ((x_q(i, j), i = 1, 3), j = 1, nqs)
 
 x_q(2, 1:nqs)=x_q(2, 1:nqs)/ac1*ac2
 x_q(3, 1:nqs)=x_q(3, 1:nqs)/ac1*ac3
+do i=1,nqs
+   write(*,*)  x_q(1, i),x_q(2, i),x_q(3, i)
+end do
 
 !!! dble check
 if(mod(nqs,nkyz) /= 0)then
@@ -1030,8 +1126,8 @@ if(mod(nqs,nkyz) /= 0)then
 end if
 nqx=nqs/nkyz
 write(*,*)
-write(*,*)'NQx=',nqx
-write(*,*)'NQyz=',nkyz
+write(*,*)'NQx = ',nqx
+write(*,*)'NQyz =',nkyz
 write(*,*)
 !!!
 
@@ -1042,10 +1138,9 @@ do jx=1,nqx
    iq=jx+(jyz-1)*nqx
 !   write(*,*)iq,x_q(2:3,iq)
    do iyz=1,nkyz
-      IF ( ABS( x_q(2,iq)-k_vec(2,iyz) ) < 1.0E-3_DP .AND. &
-           ABS( x_q(3,iq)-k_vec(3,iyz) ) < 1.0E-3_DP ) THEN
+      IF ( ABS( x_q(2,iq)-k_vec(2,iyz) ) < 1.0D-3 .AND. &
+           ABS( x_q(3,iq)-k_vec(3,iyz) ) < 1.0D-3 ) THEN
          ind_q( jx, iyz ) = iq
-         !write(*,*)iq, jx, iyz
          l=l+1
       END IF
    end do
@@ -1056,214 +1151,354 @@ if( l /= nqs)then
    stop
 end if
 
-do jyz=1,nkyz
-do jx=1,nqx
-   
-   iq=jx+(jyz-1)*nqx ! it supposes that iq = jx+(jyz-1)*nqx
-   
+!!! END CHECK
+!
+do jyz=1,nkyz ! index of q_yz
+do jx=1,nqx   ! index of q_x 
+   write(*,*)
    read(13,'(A)') comment !'nksq='
    read(13,'(I)')nksq
-   write(*,*)comment, nksq
-
-   read(13, '(a3,3e20.10)') comment, tmp1, tmp2, tmp3! x_q(1:3, iq)
-   write(*,*) comment, tmp1, tmp2, tmp3! x_q(1:3,iq)
-   read(13, '(a16,i6)') comment,i
-   write(*,*)  comment,i
-   if (i /= iq) stop  
+   iq=jx+(jyz-1)*nqx ! it requires that iq = jx+(jyz-1)*nqx
+!!! CHECK
+   if (jx > 1)then
+      if(abs(x_q(1,iq) -x_q(1,iq-1)) < 1.0d-3 )then
+         write(*,*)'pb w the x_q ordering. stopping the job'
+         stop
+      end if
+   end if
+!!!!
+   read(13, '(a3,3e20.10)') comment(1:3), tmp1, tmp2, tmp3! x_q(1:3, iq)  
+   read(13, '(a16,i6)') comment(1:16),i
    write(*,*)'iq=',i
+!!!   write(*,*) comment(1:16), tmp1, tmp2, tmp3! x_q(1:3,iq)
+!!! write(*,*)'nksq=', nksq
+   if (i /= iq) stop
    read(13,'(a)') comment ! list of k points:
-   write(*,*) comment
-
    if(dot_product(x_q(:,iq),x_q(:,iq))>1.0d-16)then
       allocate(xk(4,2*nksq))
       do nn=1,nksq
          READ(13,'(I4,4e20.10)')i,xk(1:4,2*nn-1)
+         print*, i,xk(1:4,2*nn-1)
       end do
       READ(13,'(a)') comment !list of k+q points:
       write(*,*) comment
       do nn=1,nksq
          READ(13,'(I4,4e20.10)')i,xk(1:4,2*nn)
+         print*, i,xk(1:4,2*nn)
       end do
    else
       allocate(xk(4,nksq))
-      READ(13,*)
+      !!!READ(13,*)
       do nn=1,nksq
          READ(13,'(I4,4e20.10)')i,xk(1:4,nn)
       end do
    end if
-
+   print*
    read(13,'(a)') comment !squared hbar omega (Ry)
-   write(*,*) comment
+   !!!write(*,*) comment
    do ll=1,nqmodes
       read(13,*) i,omega_q(iq,ll) ! ! squared hbar omega (Ry)
-      write(*,*) i,omega_q(iq,ll)
-      !if (  omega_q(iq,ll) > 0.0_dp ) then
+      if ( omega_q(iq,ll) > 0.0_dp ) then
          omega_q(iq,ll)=ryd*dsqrt(abs(omega_q(iq,ll))) ! hbar omega in eV
-         write(*,*) 'omega_q',iq,ll,omega_q(iq,ll)
-      !end if
+         write(*,*) 'hbar-omega',ll,omega_q(iq,ll)
+      else
+          omega_q(iq,ll) = 0.0d-6
+         write(*,*) 'hbar-omega',ll,omega_q(iq,ll)
+      end if
    end do
-
-   read(13,'(a)') comment !matrix elements (Ryd)
-   write(*,*)comment
-   read(13,*)i
-   write(*,*)'ios=',i
-   if( i/= 0 )then
-      write(*,*)'pb wt ios'
+   !
+   read(13,'(a)') comment !matrix elements (meV)
+   !!!write(*,*)comment 
+   OPEN( unit = 11, file = TRIM(input_kpoints), status = 'unknown', iostat = ios)
+   if( ios/= 0 )then
+      write(*,*)'kpoins file not found. Stopping the simulation.'
       stop
    end if
-   READ(13,'(A)')comment !reading k-points.dat
-   write(*,*)comment
-   
-   OPEN( unit = 11, file = TRIM(inputdir)//'kpoints.dat', status = 'unknown')
    READ(11,*) nkread
-   WRITE(*,*) nkread
+   if( nkread /= nkx*nkyz) then
+      print*, "incorrect nkread =",nkread,"nk=",nkx*nkread
+      stop
+   end if
    ALLOCATE ( kread(3,nkread) )
    DO ii = 1, nkread
       READ(11,*)  kread(1:3,ii)
    END DO
    CLOSE(11)
-   
-   READ(13,*)nkread
-   DO ii = 1, nkread
-      READ(13,*)kread(1:3,ii)
-      write(*,*)kread(1:3,ii)
-   END DO
-
+   ! check
+   if( nkread /= nkx*nkyz) then
+      write(*,*)'pb w nkread. stopping the job',nkread,nkx*nkyz
+      stop
+   end if
+   !
 
    DO irr = 1, nkread !ciclo sui punti k della base UCRBF (kx,ky,kz)
-      READ(13,'(i,a6)')i,comment!,kread(1,irr) !legge kx
-      READ(13,'(4X,A3,3e20.10)') ,comment,tmp1,tmp2,tmp3
-      write(*,*)comment,tmp1,tmp2,tmp3
-      READ(13,'(I2,A5,3e20.10)') nn,comment,tmp1,tmp2,tmp3
-      write(*,*)comment,tmp1,tmp2,tmp3
-      READ(13,' (A)') comment!  ibnd jbnd mode    |g| [meV] ",/,30("-") )'  
-      !write(*,*)comment
-      READ(13,' (A)')
+      READ(13,'(4X,A3,3e20.10)') ,comment(1:3),tmp1,tmp2,tmp3
+      write(*,*)comment(1:3),tmp1,tmp2,tmp3
+      kread(2,irr)=kread(2,irr)/ac1*ac2
+      kread(3,irr)=kread(3,irr)/ac1*ac3
+      
+      READ(13,'(I2,A5,3e20.10)') nn,comment(1:3),tmp1,tmp2,tmp3
+      write(*,*)comment(1:3),tmp1,tmp2,tmp3
+      READ(13,' (A)')!  ibnd jbnd mode    g [meV] ",/,30("-") )'        
+      READ(13,' (A)')!------------------------------
+      
       do i = 1,nbnd
          do j = 1,nbnd
             do nu = 1,nqmodes
-               READ(13,'(3i5,1e25.15)') ii, jj, ll, &
-                    tmp1!, tmp2 !  
-   !            write(*,'(3i5,2e25.15)') ii, jj, ll, tmp1, tmp2
-               el_ph_mat(iq, ll, ii, jj) = tmp1
+                  !!!write(*,*)'pb',i,j,nu
+               READ(13,*) ii, jj, ll, tmp1 , tmp2   ! (meV)
+               if(i >= in_bnd .and. i <= fi_bnd)then
+               if(j >= in_bnd .and. j <= fi_bnd)then
+               !!!if(i.eq.j)THEN
+                  el_ph_mat(jx+(irr-1)*nqx,  nu, i, j) = cmplx(tmp1,tmp2,kind=dp)*1.0d-3 ! (eV)
+
+               !!!end if
+               end if
+               end if
+                !
             enddo
          enddo
       enddo
+!!!      write(*,*)jx,'irr=',irr 
    END DO
-
+   
    deallocate(xk,kread)
+end do  !end jx
+!
+write(*,*)
 
+do iyz = 1,nkyz ! index of k_yz
+   
+   jj  = ind_kyz( k_vec(2:3,iyz) - k_vec(2:3,jyz) )  ! index of k_yz' = k_yz - q_yz
+   write(*,'(a7,i2,a7,i2,a12,i2)')' ikyz =',iyz,' iqyz =',jyz,' ikyz-iqyz =',jj
+   do ixx = 1,nkx ! index of k_x'
+      do jx  = 1,nqx ! index of qx
+      if(.not.allocated(el_ph_mtrx(iyz,jx,jyz,im)%M(nqmodes,NM,NM)) ) then
+         allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(nqmodes,NM,NM))
+         el_ph_mtrx(iyz,jx,jyz,im)%M=0.0d0
+      end if
+      !
+      do ix=1,nkx ! index of k_x
+         irr=ix+(iyz-1)*nkx ! index of (k_x,k_yz)
+         !!!if( ind_kx( kx(ix) - x_q(1,jx+(jyz-1)*nqx) ) /=0 ) then
+         !!!iy = ind_kx( kx(ix) - x_q(1,jx+(jyz-1)*nqx) ) !kx'
+            write(*,*)jx, ix, ixx
+            do nu=1,nqmodes
+                        tmp1=0.0_dp
+            do i =1,nbnd
+               do j =1,nbnd
+                     
+                     !   if( i <= nm/nkx .and. j <= nm/nkx )then  !nm/nkx is the number of bands for each kx and must be <= nbnd
+!                     write(*,*)iyz,i,ix,shape( ind_basis(iyz, im)%j )
+                        n = ind_basis(iyz, im)%j(i, ix)  ! index of the URCBF state
+                        m = ind_basis(jj , im)%j(j, ixx) ! index of the URCBF state
+                        !
+          !              if(nu==nqmodes)write(99,*)n,m,' ',i,ix,j,ixx
+          !              if(nu==nqmodes) then
+          !     if(i >= in_bnd .and. i <= fi_bnd)then
+          !     if(j >= in_bnd .and. j <= fi_bnd)then
+          !        if(n /=0 .and. m /=0) write(98,*)i,j,' ',abs(el_ph_mat(jx+(irr-1)*nqx,  nu, i, j))!i,ix,j,ixx
+          !     end if
+          !     end if
+          !              end if
+                        if(n /=0 .and. m /=0)then
+                         el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m) =  &
+                             (el_ph_mat(jx+(irr-1)*nqx,  nu, i, j))
+                             if(imyz.eq.1)then
+                             if(i.eq.j.and.i.eq.in_bnd)then
+                             tmp1=tmp1+abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m))
+                              !!!   write(100000+i+(jx-1)*100+(ix-1)*1000+10000*(iyz-1),*)jyz,nu,abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m))
+                           endif
+                            !!!write(10000+nu+(jx-1)*100+(jyz-1)*1000,*)i,j,abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m))
+                            endif
+                        !
+                     end if
+                  end do
+               end do
+              !!! write(10000+nu+(ix-1)*100+(iyz-1)*1000,*)jx,jyz,tmp1
+            end do
+            !!!end if
+         end do
+      !
+   end do
 end do
-end do !end iq
+!
+end do
+!
+end do !end jyx
 close(13)
 write(*,*)'End reading the DFPT file ',TRIM(input_file_DFPT)
+!!!stop
+    if(.not.allocated(modes_selec))allocate(modes_selec(nqmodes))
+modes_selec=.false.
+do nu=1,nqmodes
+   tmp1=0.0_dp
+   do iyz = 1,nkyz ! index of k_yz
+      imyz=ind_mk(iyz)
+      do jyz = 1,nkyz
+         do jx  = 1,nqx ! index of qx
+            do i =1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx
+               !!do j =1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx
+                  tmp1=tmp1+abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, i, i))/dble(nqx*nkyz)
+               !!enddo
+            enddo
+         enddo
+      enddo
+   enddo
+   if(tmp1.ge.1.0d-4)then
+      modes_selec(nu)=.true.
+      write(*,*)'Modes taken into account',jx,jyz,nu,tmp1
+   else
+      modes_selec(nu)=.false.
+      write(*,*)'Modes discarded',jx,jyz,nu,tmp1
+   endif
+enddo
+
+if(allocated(el_ph_mat))deallocate(el_ph_mat)
 
 
-do jyz=1,NKyz ! index of q_yz
-    if(k_selec(jyz))then
-      do jx=1,nqx ! index of qx
-                  
-         do iyz = 1,NKyz   ! index of k_yz
-            if(k_selec(iyz))then
-               
-               allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(nqmodes,NM,NM))
-               el_ph_mtrx(iyz,jx,jyz,im)%M=0.0d0
-                              
-               jj = ind_kyz( k_vec(2:3,iyz) - k_vec(2:3,jyz) )  ! index of k_yz' = k_yz - q_yz 
-               
-               if(k_selec(jj))then
-                  
-               do nu= 1 , nqmodes
-               do m = 1 , NM
-               do n = 1 , NM      
+iyz=1; imyz=ind_mk(iyz)
+jyz=1
+nu=nqmodes
 
-                  el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m) = &
-                       el_ph_mat(jx+(jyz-1)*nqx, nu, ind_bnd(iyz,im)%i(n), ind_bnd(jj,im)%i(m))
-                  
-               end do
-               end do
-               end do
-
-               end if
-               
-            end if
-            
-         end do
+do jyz=1,nkyz
+do jx=1,nqx
+   allocate(A(nm,nm))
+   A(1:NM,1:NM)=el_ph_mtrx(iyz, jx, jyz, im)%M(nu, 1:NM, 1:NM)
+   do n=1,NM
+      do m=1,NM
+         write(700+jx+(jyz-1)*10,*)n,m,dble( A( n, m) )
+         write(800+jx+(jyz-1)*10,*)n,m,aimag( A( n, m) )
       end do
-      
-   end if
+      write(700+jx+(jyz-1)*10,*)
+      write(800+jx+(jyz-1)*10,*)
+   end do
+   deallocate(A)
+end do
 end do
 
-deallocate(el_ph_mat)
-
-!stop
 end if
 !!! end of the dfpt part
 
 
 
 if (.not. dfpt) then
-      
+   !
+   ip=1 !!! no polarization is assumed
+   if(npol /= 1)then
+      write(*,*)" Pb wth ph and polarization: Phonons assume npol=1",npol
+      stop
+   end if
+   !
    do jyz=1,NKyz ! index of q_yz
-      if(k_selec(jyz))then
+     ! if(k_selec(jyz))then
       do iyz = 1,NKyz   ! index of k_yz
-         if(k_selec(iyz))then
-            
-           ! allocate(el_ph_mtrx(iyz,1,jyz,im)%M(1,NM_mat(im),NM_mat(im)))
-           ! el_ph_mtrx(iyz,1,jyz,im)%M=0.0d0
-
-            
+        ! if(k_selec(iyz))then
+                       
             nn=nqx-1
             do jx=1,nqx
                
-           allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(1,NM_mat(im),NM_mat(im)))
-            el_ph_mtrx(iyz,jx,jyz,im)%M=0.0d0
-            
-               jj = ind_kyz( k_vec(2:3,iyz) - k_vec(2:3,jyz) )  ! index of k_yz' = k_yz - q_yz 
+               allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(2,NM_mat(im),NM_mat(im)))
+               el_ph_mtrx(iyz,jx,jyz,im)%M=0.0d0
+               !
+               if(k_selec(jyz))then
+                  if(k_selec(iyz))then
+                    
+                  vec=( k_vec(:,iyz) - k_vec(:,jyz) )
+                  jj = ind_kyz( vec(2:3) )   ! index of k_yz' = k_yz - q_yz 
                
-               if(k_selec(jj))then
                   allocate(C(nm,nm))
-                  C=0.0_dp
-                  ip=1 !!! no polarization is assumed
-                                    
-                 ! call omp_set_num_threads(Nomp_PP)
+                  C=0.0_dp                  
+                  if(k_selec(jj))then
+                     allocate(D(nm,nm,nrx)); D=0.0_dp
                   !$omp parallel default(none) private(ix,n,m) &
-                  !$omp shared(nrx,nm,ngt,im,nband_val,ip,jj,iyz,jx,nn,ind_kx,PSIBB,C)
+                  !$omp shared(in_bnd,fi_bnd,nkx0,nkx,nrx,nm,ngt,im,nband_val,ip,jj,iyz,jx,nn,kx_vec,PSIBB,D)
+                  
+                  !$omp do 
+                     do ix=1,Nrx
+                        do m=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!,1,NM
+                           do n=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!1,NM
+                              D(n,m,ix)=zdotc(ngt,PSIBB(iyz,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,n),1, &
+                                   PSIBB(jj,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,m),1) * &
+                                   exp( -cmplx(0.0_dp,1.0_dp) * ( kx_vec(iyz,im)%n(n) - kx_vec(jj,im)%n(m) - dble(2*(jx-1)-dble(nn))/dble(2*nn)  ) * &
+                                   2.0_dp*pi*dble(ix-1)/dble(Nrx) )
+                           end do
+                        end do
+                     end do
+                     !$omp end do
+                     !$omp end parallel
+                  
+                  do ix=1,Nrx
+                     C(1:nm,1:nm) = C(1:nm,1:nm) + D(1:nm,1:nm,ix)
+                  end do
+                  deallocate(D)
+               end if
+               !
+               do j=1,NM
+                  do i=1,NM
+                     el_ph_mtrx(iyz,jx,jyz,im)%M(1,i,j)=C(i,j)
+                  end do
+               end do
+               !
+               C=0.0_dp
+               if(k_selec(jj))then
+                  if( sqrt( (2.0_dp*pi) * sqrt( (dble(2*(jx-1) - nn)/dble(2*nn)/ac1)**2 + (k_vec(2,jyz)/ac2)**2 + (k_vec(3,jyz)/ac3)**2 ) ) > 0.0_dp ) then
+                  allocate(D(nm,nm,nrx))
+                  !$omp parallel default(none) private(ix,n,m) &
+                  !$omp shared(in_bnd,fi_bnd,nkx0,nkx,nrx,nm,ngt,im,nband_val,ip,jj,iyz,jyz,jx,nn,ac1,ac2,ac3,kx_vec,k_vec,PSIBB,D)
                   
                   !$omp do 
                   do ix=1,Nrx
-                     
-                     do m=1,NM
-                        do n=1,NM
-                           !$omp atomic
-                           C(n,m)=C(n,m)+zdotc(ngt,PSIBB(iyz,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,n),1, &
+                     do m=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!1,NM
+                        do n=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!1,NM
+                           !!$omp atomic
+                           D(n,m,ix)=zdotc(ngt,PSIBB(iyz,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,n),1, &
                                 PSIBB(jj,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,m),1) * &
-                                exp( -cmplx(0.0_dp,1.0_dp) * ( ind_kx(iyz,im)%n(n) - ind_kx(jj,im)%n(m) - dble(2*(jx-1)-dble(nn))/dble(2*nn)  ) * &
-                                2.0_dp*pi*dble(ix-1)/dble(Nrx) )
+                                exp( -cmplx(0.0_dp,1.0_dp) * ( kx_vec(iyz,im)%n(n) - kx_vec(jj,im)%n(m) - dble(2*(jx-1)-nn)/dble(2*nn)  ) * &
+                                2.0_dp*pi*dble(ix-1)/dble(Nrx) )  & 
+                                /  sqrt( (2.0_dp*pi) * sqrt( (dble(2*(jx-1) - nn)/dble(2*nn)/ac1)**2 + (k_vec(2,jyz)/ac2)**2 + (k_vec(3,jyz)/ac3)**2 ) )
                         end do
                      end do
-                     
                   end do
                   !$omp end do
                   !$omp end parallel
-                  
-                  ll=1
-                  do j=1,NM
-                     do i=1,NM
-                        el_ph_mtrx(iyz,jx,jyz,im)%M(ll,i,j)=C(i,j)
-                        !!!el_ph_mtrx(iyz,1,jyz,im)%M(ll,i,j)=el_ph_mtrx(iyz,1,jyz,im)%M(ll,i,j)+C(i,j)!/dble(nqx)
-                     end do
+                  do ix=1,Nrx
+                     C(:,:)=C(:,:) +  D(:,:,ix)
                   end do
-                  deallocate(C)
-                  
+                  deallocate(D)
+                  end if
                end if
-
-            end do
+               
+               do j=1,NM
+                  do i=1,NM
+                     el_ph_mtrx(iyz,jx,jyz,im)%M(2,i,j)=C(i,j)
+                  end do
+               end do
+               
+               deallocate(C)
+                  
+            end if
          end if
       end do
-      end if
+
    end do
    
+end do
+
+!!$do jyz=1,nkyz
+!!$do jx=1,nqx
+!!$   allocate(A(nm,nm))
+!!$   A(1:NM,1:NM)=el_ph_mtrx(1, jx, jyz, im)%M(1, 1:NM, 1:NM)
+!!$   do n=1,NM
+!!$      do m=1,NM
+!!$         write(800+jx+(jyz-1)*10,*)n,m,dble( A( n, m) )
+!!$      end do
+!!$      write(800+jx+(jyz-1)*10,*)
+!!$   end do
+!!$   deallocate(A)
+!!$end do
+!!$end do
+
 end if ! if not dfpt
 
 t2=SECNDS(t1)
@@ -1279,6 +1514,7 @@ end do ! end do im
 deallocate(Uk)
 
 end if
+
 
 
 
@@ -1299,15 +1535,24 @@ forall(j=1:nkz, i=1:nky) deg_kyz(i+(j-1)*nky)=deg_ky(i)*deg_kz(j)
 
 do j=1,nkz
    do i=1,nky
-      iyz=i+(j-1)*nky
-      if(k_selec(iyz))then
-         write(*,*)'deg_kyz',i+(j-1)*nky,deg_kyz(iyz)
-      end if
+      write(*,*)'deg_kyz',i+(j-1)*nky,deg_kyz(i+(j-1)*nky)
    end do
+end do
+!stop
+
+kq_vec=0.0_dp
+do i=1,ncy
+   do j=1,ncz
+      l=i+(j-1)*ncy
+      kq_vec(2,l)=dble(i-1)/dble(ncy)
+      kq_vec(3,l)=dble(j-1)/dble(ncz)
+      write(*,*)l,kq_vec(2,l),kq_vec(3,l)
+   end do
+   
 end do
 
 
-!!!stop
+!stop
 
 end subroutine read_QE_output
 
@@ -1436,23 +1681,23 @@ end subroutine coefficienti
 
    vv=v
 
-   if(abs(v(1))>0.5_dp) vv(1)=abs(abs(v(1))-1.0_dp)
-   if(abs(v(2))>0.5_dp) vv(2)=abs(abs(v(2))-1.0_dp)
+   if( abs(v(1)) > 0.5_dp+1.0d-3 ) vv(1)=abs(abs(v(1)) - 1.0_dp)
+   if( abs(v(2)) > 0.5_dp+1.0d-3 ) vv(2)=abs(abs(v(2)) - 1.0_dp)
    
    do iz=1,nkz
       do iy=1,nky
          l = iy + (iz-1)*nky
-         if(  abs(abs(vv(1))-abs(k_vec(2,l))) < 1.0d-3 .and. &
-              abs(abs(vv(2))-abs(k_vec(3,l))) < 1.0d-3 )then
-            ind_kyz=l
+         if(  abs(abs(vv(1)) - abs(k_vec(2,l))) < 1.0d-3 .and. &
+              abs(abs(vv(2)) - abs(k_vec(3,l))) < 1.0d-3 )then
+            ind_kyz = l
             exit
          end if
       end do
    end do
    if( ind_kyz == 0 )then
       write(*,*)'pb w ind_kyz',ind_kyz
-      write(*,*)v(1),v(2)
-      write(*,*)vv(1),vv(2)
+      write(*,*) v(1), v(2)
+      write(*,*)vv(1), vv(2)
       stop
    end if
    
@@ -1460,5 +1705,63 @@ end subroutine coefficienti
    
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+ integer function ind_kx(v)
+
+   implicit none
+
+   INTEGER  :: ix,l
+   real(dp) :: v(1),vv(1)
+
+   ind_kx=0
+
+   vv=v
+
+   if( abs(v(1)) > 0.5_dp+1.0d-3 ) vv(1) = abs(abs(v(1))-1.0_dp)
+      
+   do ix=1,nkx
+      if(  abs(vv(1) - kx(ix)) < 1.0d-3 )then
+         ind_kx=ix
+         exit
+      end if
+   end do
+   
+ end function ind_kx
+   
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+SUBROUTINE SUB_DEF_0(Mi,Mf,ny,A,subband)
+
+  implicit none
+  integer     :: ny,mi,mf
+  real(dp)    :: subband(1:(Mf-Mi+1))
+  complex(dp) :: A(1:NY,1:NY),Uii(1:NY,1:Mf-Mi+1)
+  integer     :: INFO, inm
+  integer, allocatable     :: iwork(:), supp(:)
+  complex(dp), allocatable :: work(:)
+  real(dp), allocatable    :: rwork(:)
+  REAL(DP), EXTERNAL       :: DLAMCH
+  
+  allocate(WORK(20*ny))
+  allocate(RWORK(24*ny))
+  allocate(IWORK(10*ny))
+  allocate(Supp(2*ny))
+
+  inm = Mf-Mi+1
+  call ZHEEVR('N','I','U',ny,A,ny,0.0_dp,0.0_dp,mi,mf,2*DLAMCH('S'),&
+       inm,subband,Uii,ny,SUPP,WORK,20*ny,RWORK,24*ny,IWORK,10*ny,INFO)
+
+  deallocate(work)
+  deallocate(rwork)
+  deallocate(supp)
+  deallocate(iwork)
+  if (INFO.ne.0)then
+     write(*,*)'SEVERE WARNING: SUB_DEF HAS FAILED. INFO=',INFO
+     stop
+  endif
+  
+END SUBROUTINE SUB_DEF_0
+
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 END MODULE Pseudopot_so_gen
+

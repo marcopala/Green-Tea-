@@ -1,36 +1,18 @@
+!
 ! Copyright or © or Copr. Marco Pala (February 24, 2022)
-
-! e-mail: marco.pala@c2n.upsaclay.fr ;   marco.pala@cnrs.fr
-
-! This software is a computer program whose purpose is 
-! to perform self-consistent simulations of nanosystems with a full ab initio approach
-! by using the density functional theory and the non-equilibrium Green's function method.
-
-! This software is governed by the CeCILL license under French law and
-! abiding by the rules of distribution of free software.  You can use, 
-! modify and/ or redistribute the software under the terms of the CeCILL
-! license as circulated by CEA, CNRS and INRIA at the following URL
-! "http://www.cecill.info". 
-
-! As a counterpart to the access to the source code and rights to copy,
-! modify and redistribute granted by the license, users are provided only
-! with a limited warranty and the software's author, the holder of the
-! economic rights, and the successive licensors have only limited liability. 
-
-! In this respect, the user's attention is drawn to the risks associated
-! with loading,  using,  modifying and/or developing or reproducing the
-! software by the user in light of its specific status of free software,
-! that may mean  that it is complicated to manipulate,  and  that  also
-! therefore means  that it is reserved for developers  and  experienced
-! professionals having in-depth computer knowledge. Users are therefore
-! encouraged to load and test the software's suitability as regards their
-! requirements in conditions enabling the security of their systems and/or 
-! data to be ensured and,  more generally, to use and operate it in the 
-! same conditions as regards security. 
-
+! DPIA, University of Udine, Italy
+! e-mail: marco.pala@uniud.it
+!
+! This software is a computer program whose purpose is
+! to perform self-consistent simulations of nanosystems with
+! the non-equilibrium Green's function method.
+!
+! This file is distributed under the terms of the GNU General Public License.
+! See the file 'License' in https://www.gnu.org/licenses/gpl-3.0.txt
+!
 ! The fact that you are presently reading this means that you have had
-! knowledge of the CeCILL license and that you accept its terms.
-
+! knowledge of the license and that you accept its terms.
+!
 program main
 
 
@@ -97,11 +79,11 @@ IF (VDMIN.eq.VDMAX) THEN
 ELSE
    NUMVD=ceiling((VDMAX-VDMIN)/DELTAVD)  
 END IF
-IF (BZMIN.eq.BZMAX) THEN
-   NUMBZ=0
-ELSE
-   NUMBZ=ceiling((BZMAX-BZMIN)/DELTABZ)  
-END IF
+!!IF (BZMIN.eq.BZMAX) THEN
+!!   NUMBZ=0
+!!ELSE
+!!   NUMBZ=ceiling((BZMAX-BZMIN)/DELTABZ)  
+!!END IF
 
 
 !DO bb=0, NUMBZ
@@ -178,7 +160,7 @@ DO gg=0, NUMVG
          mus=0.0d0
          mud=-(VDMIN+(1.0d0*ss)*DELTAVD)
          vg=VGMIN+(1.0d0*gg)*DELTAVG
-         bz=BZMIN+(1.0d0*bb)*DELTABZ
+         !!!bz=BZMIN+(1.0d0*bb)*DELTABZ
          potelectr=vg
          potelectr11=-mus
          potelectr12=-mud
@@ -191,8 +173,8 @@ DO gg=0, NUMVG
          END DO
 
          if( bz /= 0.0_dp )then
-            write(*,*)'BE CAREFUL: the magnetic field is oriented along the z-axis and works only for non-periodic systems!'
-            write(*,*) 'MAGNETIC FIELD NOT YET implemented'
+            !!!write(*,*)'BE CAREFUL: the magnetic field is oriented along the z-axis and works only for non-periodic systems!'
+            write(*,*) 'MAGNETIC FIELD NOT YET implemented', bz
             stop
          end if
 
