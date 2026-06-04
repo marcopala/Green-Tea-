@@ -1642,8 +1642,8 @@ if(ff == 0)then
               G00=0.0_dp
               write(*,*)'NaN warning! Pb w lft snch. Eliminating E =',E
               exit
-           else
-              write(*,*)'Convergence attained for E =',E
+          ! else
+          !    write(*,*)'Convergence attained for E =',E
            end if
         end do
      end do
@@ -1738,8 +1738,8 @@ if(ff == 0)then
               G00=0.0_dp
               write(*,*)'NaN warning! Pb w rgt snch. Eliminating E =',E
               exit
-           else
-              write(*,*)'Convergence attained for E =',E
+           !else
+           !   write(*,*)'Convergence attained for E =',E
            end if
         end do
      end do
