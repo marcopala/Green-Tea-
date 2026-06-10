@@ -1273,9 +1273,9 @@ do iyz = 1,nkyz ! index of k_yz
    write(*,'(a7,i2,a7,i2,a12,i2)')' ikyz =',iyz,' iqyz =',jyz,' ikyz-iqyz =',jj
    do ixx = 1,nkx ! index of k_x'
       do jx  = 1,nqx ! index of qx
-      if(.not.allocated(el_ph_mtrx(iyz,jx,jyz,im)%M(nqmodes,NM,NM)) ) then
-         allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(nqmodes,NM,NM))
-         el_ph_mtrx(iyz,jx,jyz,im)%M=0.0d0
+      if(.not.allocated(el_ph_mtrx(iyz,jx,jyz,im)%M(NM,NM,nqmodes)) ) then
+         allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(NM,NM,nqmodes))
+         el_ph_mtrx(iyz,jx,jyz,im)%M=0.0_dp
       end if
       !
       do ix=1,nkx ! index of k_x
@@ -1302,14 +1302,12 @@ do iyz = 1,nkyz ! index of k_yz
           !     end if
           !              end if
                         if(n /=0 .and. m /=0)then
-                         el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m) =  &
+                         el_ph_mtrx(iyz, jx, jyz, im)%M(n, m,nu) =  &
                              (el_ph_mat(jx+(irr-1)*nqx,  nu, i, j))
                              if(imyz.eq.1)then
                              if(i.eq.j.and.i.eq.in_bnd)then
-                             tmp1=tmp1+abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m))
-                              !!!   write(100000+i+(jx-1)*100+(ix-1)*1000+10000*(iyz-1),*)jyz,nu,abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m))
+                             tmp1=tmp1+abs(el_ph_mtrx(iyz, jx, jyz, im)%M(n, m,nu))
                            endif
-                            !!!write(10000+nu+(jx-1)*100+(jyz-1)*1000,*)i,j,abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, n, m))
                             endif
                         !
                      end if
@@ -1339,7 +1337,7 @@ do nu=1,nqmodes
          do jx  = 1,nqx ! index of qx
             do i =1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx
                !!do j =1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx
-                  tmp1=tmp1+abs(el_ph_mtrx(iyz, jx, jyz, im)%M(nu, i, i))/dble(nqx*nkyz)
+                  tmp1=tmp1+abs(el_ph_mtrx(iyz, jx, jyz, im)%M(i, i,nu))/dble(nqx*nkyz)
                !!enddo
             enddo
          enddo
@@ -1364,7 +1362,7 @@ nu=nqmodes
 do jyz=1,nkyz
 do jx=1,nqx
    allocate(A(nm,nm))
-   A(1:NM,1:NM)=el_ph_mtrx(iyz, jx, jyz, im)%M(nu, 1:NM, 1:NM)
+   A(1:NM,1:NM)=el_ph_mtrx(iyz, jx, jyz, im)%M(1:NM, 1:NM,nu)
    do n=1,NM
       do m=1,NM
          write(700+jx+(jyz-1)*10,*)n,m,dble( A( n, m) )
@@ -1398,8 +1396,8 @@ if (.not. dfpt) then
             nn=nqx-1
             do jx=1,nqx
                
-               allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(2,NM_mat(im),NM_mat(im)))
-               el_ph_mtrx(iyz,jx,jyz,im)%M=0.0d0
+               allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(NM_mat(im),NM_mat(im),2))
+               el_ph_mtrx(iyz,jx,jyz,im)%M=0.0_dp
                !
                if(k_selec(jyz))then
                   if(k_selec(iyz))then
@@ -1436,7 +1434,7 @@ if (.not. dfpt) then
                !
                do j=1,NM
                   do i=1,NM
-                     el_ph_mtrx(iyz,jx,jyz,im)%M(1,i,j)=C(i,j)
+                     el_ph_mtrx(iyz,jx,jyz,im)%M(i,j,1)=C(i,j)
                   end do
                end do
                !
@@ -1471,7 +1469,7 @@ if (.not. dfpt) then
                
                do j=1,NM
                   do i=1,NM
-                     el_ph_mtrx(iyz,jx,jyz,im)%M(2,i,j)=C(i,j)
+                     el_ph_mtrx(iyz,jx,jyz,im)%M(i,j,2)=C(i,j)
                   end do
                end do
                
@@ -1484,20 +1482,6 @@ if (.not. dfpt) then
    end do
    
 end do
-
-!!$do jyz=1,nkyz
-!!$do jx=1,nqx
-!!$   allocate(A(nm,nm))
-!!$   A(1:NM,1:NM)=el_ph_mtrx(1, jx, jyz, im)%M(1, 1:NM, 1:NM)
-!!$   do n=1,NM
-!!$      do m=1,NM
-!!$         write(800+jx+(jyz-1)*10,*)n,m,dble( A( n, m) )
-!!$      end do
-!!$      write(800+jx+(jyz-1)*10,*)
-!!$   end do
-!!$   deallocate(A)
-!!$end do
-!!$end do
 
 end if ! if not dfpt
 

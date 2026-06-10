@@ -591,7 +591,7 @@ end do  ! end of loop over kyz
                        ! if(iqx.eq.2.and.ii.eq.1)then    !!! q = G is removed !!!
                        !  if(ll.eq.14.or.ll.eq.13)then
                          !!if(ll.le.3)then
-                           el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(ll,1:nm(xx),1:nm(xx))=0.0_dp
+                           el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(1:nm(xx),1:nm(xx),ll)=0.0_dp
                        !  endif
                        !  endif
 
@@ -610,12 +610,12 @@ end do  ! end of loop over kyz
 !                        if(iqx.eq.6.and.ii.eq.1)then    !!! q = G is removed !!!
 !                         if(ll.eq.14.or.ll.eq.13)then
                          !!if(ll.le.3)then
-                           el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(ll,1:nm(xx),1:nm(xx))=0.0_dp
+                           el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(1:nm(xx),1:nm(xx),ll)=0.0_dp
  !                        endif
  !                        endif
  !                        endif
                         if(NdE.eq.0)then   
-                           el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(ll,1:nm(xx),1:nm(xx))=0.0_dp
+                           el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(1:nm(xx),1:nm(xx),ll)=0.0_dp
                         endif
                          !!!if(ll.le.4)then
                          !!!     el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(ll,1:nm(xx),1:nm(xx))=0.0_dp
@@ -661,7 +661,7 @@ end do  ! end of loop over kyz
 !!$                       if( nee-(NdE+1) >  1  ) B(1:nn,1:nn) = (1.0_dp - tint) *  g_greater(nee-NdE,1:nn,1:nn,xx,imyz) + (tint) * g_greater(nee-(NdE+1),1:nn,1:nn,xx,imyz)
 !!$                       D(1:nn,1:nn) = A(1:nn,1:nn) * ( bose_factor ) + B(1:nn,1:nn) * ( bose_factor + 1.0_dp )
                        !  
-                       U(1:nn,1:nn)=el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(ll,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn)!!/6.0_dp!; 
+                       U(1:nn,1:nn)=el_ph_mtrx(jyz,iqx,ii,imat(xx))%M(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,ll)!!/6.0_dp!; 
                        U(1:nn,1:nn)=( U(1:nn,1:nn)  +  transpose(conjg(U(1:nn,1:nn))) )/2.0_dp
                        !      
                        call zgemm('n','n',nn,nn,nn,alpha,U(1:nn,1:nn),nn,C(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn)
@@ -706,7 +706,7 @@ end if
      sigma_greater_ph=0.0_dp
      
   !$omp parallel default(none)  private(i,j,ii,ix,imyz,iyz,jmyz,jyz,is,nee,xx,vec,A,B,C,D,U) &
-  !$omp shared(uni_phonons,Nop,nmax,nqx,nkyz,nnkyz,nkx,nkx0,fi_bnd,in_bnd,nn,g_spin,ncx_d,ncy,ncz,nm,Nop_g_x,Nop_so, ind_mk,&
+  !$omp shared(uni_phonons,Nop,nmax,nqx,nkyz,nnkyz,nkx,nkx0,fi_bnd,in_bnd,nn,ncx_d,ncy,ncz,nm,Nop_g_x,Nop_so, ind_mk,&
   !$omp sigma_lesser_ph,sigma_greater_ph,sigma_lesser_ph_prev,sigma_greater_ph_prev,&
   !$omp g_lesser,g_greater,SCBA_iter,Dop_g_x,Dop_so,n_bose_g,n_bose_so,Dac_x,Eop,temp,k_selec,dfpt,el_ph_mtrx,k_vec,kq_vec,imat,degeneracy)
        
@@ -725,7 +725,6 @@ end if
                  imyz = ind_mk(iyz)
                  if( k_selec(iyz)  )then 
                     is = ind_kyz( kq_vec(2:3,ii) ) 
-!!!                    write(*,'(i2,1x,f6.2,1x,f6.2,1x,f6.2,1x,f6.2,1x,f6.2)')ii, k_vec(2,jyz), kq_vec(2,ii), vec(2),  k_vec(2,is), k_vec(2,iyz)                    
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!! acoustic + optical phonons !!!!!!!!!!!!!!!!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -777,7 +776,7 @@ end if
                       END IF
                    END IF
                    do ix=1,nqx
-                      U(1:nm(xx),1:nm(xx))=el_ph_mtrx(jyz,ix,is,imat(xx))%M(1,1:nm(xx),1:nm(xx))
+                      U(1:nm(xx),1:nm(xx))=el_ph_mtrx(jyz,ix,is,imat(xx))%M(1:nm(xx),1:nm(xx),1)
                     
                       call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,U(1:nm(xx),1:nm(xx)),nm(xx),C(1:nm(xx),1:nm(xx)),nm(xx),beta,B(1:nm(xx),1:nm(xx)),nm(xx))
                       call zgemm('n','c',nm(xx),nm(xx),nm(xx),alpha,B(1:nm(xx),1:nm(xx)),nm(xx),U(1:nm(xx),1:nm(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
@@ -819,7 +818,7 @@ end if
 !      
                        do ix=1,nqx
                          
-                          U(1:nm(xx),1:nm(xx))=el_ph_mtrx(jyz,ix,is,imat(xx))%M(2,1:nm(xx),1:nm(xx))
+                          U(1:nm(xx),1:nm(xx))=el_ph_mtrx(jyz,ix,is,imat(xx))%M(1:nm(xx),1:nm(xx),2)
                       
                           call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,U(1:nm(xx),1:nm(xx)),nm(xx),C(1:nm(xx),1:nm(xx)),nm(xx),beta,B(1:nm(xx),1:nm(xx)),nm(xx))
                           call zgemm('n','c',nm(xx),nm(xx),nm(xx),alpha,B(1:nm(xx),1:nm(xx)),nm(xx),U(1:nm(xx),1:nm(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
@@ -857,48 +856,48 @@ end if
 t2=SECNDS(t1)
 WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
 !!! DEBUGGING FILES
-!!$if(ee==1)then
-!!$do nee=1,Nop
-!!$   EN=emin+emin_local+dble(nee-1)*Eop
-!!$   DO xx=1,Ncx_d
-!!$      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$      !write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$      !write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1) - g_lesser(nee,1:nm(xx),1:nm(xx),xx,1) ))
-!!$      !write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,3)))
-!!$      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$   end do
-!!$   DO xx=1,Ncx_d-1
-!!$      write(4600+scba_iter+10*(ee-1),*)xx,En, cur(ee,nee,xx,1)
-!!$   end DO
-!!$   write(4100+scba_iter,*)
-!!$   !write(4200+scba_iter,*)
-!!$   !write(4300+scba_iter,*)
-!!$   !write(4400+scba_iter,*)
-!!$   !write(4500+scba_iter,*)
-!!$   write(4600+scba_iter,*)
-!!$end do
-!!$close(4100+scba_iter)
-!!$!close(4200+scba_iter)
-!!$!close(4300+scba_iter)
-!!$!close(4400+scba_iter)
-!!$!close(4500+scba_iter)
-!!$close(4600+scba_iter)
-!!$
-!!$do xx=1,ncx_d-1
-!!$   ttr=0.0_dp
-!!$   do iyz=1,NKYZ
-!!$      if(k_selec(iyz))then
-!!$         imyz = ind_mk(iyz)
-!!$         do nee=1,Nop
-!!$            ttr=ttr+degeneracy(imyz)*w(ee)*cur(ee,nee,xx,imyz)
-!!$         end do
-!!$      end if
-!!$   end do
-!!$   write(4800+scba_iter,*)(xx-1),ttr/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
-!!$end do
-!!$close(4800+scba_iter)
-!!$endif
+!if(ee==1)then
+do nee=1,Nop
+   EN=emin+emin_local+dble(nee-1)*Eop
+   DO xx=1,Ncx_d
+      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
+      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
+      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1) - g_lesser(nee,1:nm(xx),1:nm(xx),xx,1) ))
+      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,1)))
+      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,3)))
+      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1)))
+   end do
+   DO xx=1,Ncx_d-1
+      write(4600+scba_iter,*)xx,En, cur(ee,nee,xx,1)
+   end DO
+   write(4100+scba_iter,*)
+   write(4200+scba_iter,*)
+   write(4300+scba_iter,*)
+   write(4400+scba_iter,*)
+   !write(4500+scba_iter,*)
+   write(4600+scba_iter,*)
+end do
+close(4100+scba_iter)
+close(4200+scba_iter)
+close(4300+scba_iter)
+close(4400+scba_iter)
+!close(4500+scba_iter)
+close(4600+scba_iter)
+
+do xx=1,ncx_d-1
+   ttr=0.0_dp
+   do iyz=1,NKYZ
+      if(k_selec(iyz))then
+         imyz = ind_mk(iyz)
+         do nee=1,Nop
+            ttr=ttr+degeneracy(imyz)*w(ee)*cur(ee,nee,xx,imyz)
+         end do
+      end if
+   end do
+   write(4800+scba_iter,*)(xx-1),ttr/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+end do
+close(4800+scba_iter)
+!endif
 !!!! END OF DEBUGGING FILES
      
 !xx=ncx_d; nee=nop/2
@@ -1282,23 +1281,19 @@ if(phonons)then
    OPEN(UNIT=20,FILE=TRIM(outdir)//'scat_ndens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=30,FILE=TRIM(outdir)//'scat_LDOS_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=40,FILE=TRIM(outdir)//'scat_Jdens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
-   !OPEN(UNIT=47,FILE=TRIM(outdir)//'scat_Jdensx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
-  ! if(Jz)  OPEN(UNIT=48,FILE=TRIM(outdir)//'scat_Jz_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
-  ! if(Jz)  OPEN(UNIT=49,FILE=TRIM(outdir)//'scat_Jdensz_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=50,FILE=TRIM(outdir)//'scat_Jspectrum_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=41,FILE=TRIM(outdir)//'scat_Jx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=42,FILE=TRIM(outdir)//'scat_Junbalance_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=43,FILE=TRIM(outdir)//'scat_Qdens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=44,FILE=TRIM(outdir)//'scat_Rin_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=45,FILE=TRIM(outdir)//'scat_Rout_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
+   !OPEN(UNIT=46,FILE=TRIM(outdir)//'scat_Jdx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
+   OPEN(UNIT=47,FILE=TRIM(outdir)//'scat_Jdxx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
 else
    OPEN(UNIT=10,FILE=TRIM(outdir)//'bal_pdens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=20,FILE=TRIM(outdir)//'bal_ndens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=30,FILE=TRIM(outdir)//'bal_LDOS_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=40,FILE=TRIM(outdir)//'bal_Jdens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
-   !OPEN(UNIT=47,FILE=TRIM(outdir)//'bal_Jdensx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
- !  if(Jz) OPEN(UNIT=48,FILE=TRIM(outdir)//'bal_Jz_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
- !  if(Jz) OPEN(UNIT=49,FILE=TRIM(outdir)//'bal_Jdensz_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=41,FILE=TRIM(outdir)//'bal_Jx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=50,FILE=TRIM(outdir)//'bal_Jspectrum_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
 end if
@@ -1335,7 +1330,7 @@ do nee=1,Nop
          do iyz=1,nkyz
             if(k_selec(iyz))  imyz =  ind_mk(iyz);    sumt=sumt+cur(ee,nee,xx,imyz)*degeneracy(imyz)
          end do
-         write(40,*)dble(xx-0.5)*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+         write(40,*)(xx-1)*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
       end do
       
       sums=0.0_dp
@@ -1354,7 +1349,7 @@ do nee=1,Nop
          do iyz=1,nkyz
             if(k_selec(iyz)) imyz =  ind_mk(iyz);sumt=sumt+(cur(ee,nee,xx+1,imyz)-cur(ee,nee,xx,imyz))*degeneracy(imyz)
          end do
-         write(42,*)(xx)*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+         write(42,*)xx*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
       end do
       
       do  xx=1,ncx_d-2
@@ -1364,6 +1359,7 @@ do nee=1,Nop
          end do
          write(43,*)(xx)*ac1*1.0d7,EN,-EN*sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
       end do
+      write(142,*)
       write(42,*)
       write(43,*)
       end if
@@ -1385,22 +1381,59 @@ if(phonons)then
             do iyz=1,nkyz
                if(k_selec(iyz))  imyz =  ind_mk(iyz);  sumt=sumt+R_in(ee,nee,xx,imyz)*degeneracy(imyz)
             end do
-            write(44,*)(xx-1)*ac1*1.0d7,EN,sumt
+            write(44,*)xx*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)
          end do
          do xx=1,ncx_d
             sumt=0.0_dp
             do iyz=1,nkyz
                if(k_selec(iyz))imyz =  ind_mk(iyz);    sumt=sumt+R_out(ee,nee,xx,imyz)*degeneracy(imyz)
             end do
-            write(45,*)(xx-1)*ac1*1.0d7,EN,sumt
+            write(45,*)xx*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)
          end do
          
+!!$         do xx=1,ncx_d-1
+!!$            if(xx==1)then
+!!$               sums=0.0_dp
+!!$               sumt=0.0_dp
+!!$               do iyz=1,nkyz
+!!$                  if(k_selec(iyz))  imyz =  ind_mk(iyz);    sumt=sumt+cur(ee,nee,xx,imyz)*degeneracy(imyz)
+!!$               end do
+!!$            else
+!!$               sumt=0.0_dp
+!!$               do iyz=1,nkyz
+!!$                  if(k_selec(iyz))  imyz =  ind_mk(iyz);    sumt=sumt+(R_in(ee,nee,xx,imyz)-R_out(ee,nee,xx,imyz))*degeneracy(imyz)
+!!$               end do
+!!$            end if
+!!$            write(46,*)(xx-1)*ac1*1.0d7,EN,(sumt+sums)/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+!!$            sums=sumt+sums
+!!$         end do
+         
+         do xx=ncx_d-1,1,-1
+            if(xx==ncx_d-1)then
+               sums=0.0_dp
+               sumt=0.0_dp
+               do iyz=1,nkyz
+                  if(k_selec(iyz))  imyz =  ind_mk(iyz);    sumt=sumt+cur(ee,nee,xx,imyz)*degeneracy(imyz)
+               end do
+            else
+               sumt=0.0_dp
+               do iyz=1,nkyz
+                  if(k_selec(iyz))  imyz =  ind_mk(iyz);    sumt=sumt-(R_in(ee,nee,xx+1,imyz)-R_out(ee,nee,xx+1,imyz))*degeneracy(imyz)
+               end do
+            end if
+            write(47,*)(xx-1)*ac1*1.0d7,EN,(sumt+sums)/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+            sums=sumt+sums
+         end do
       write(44,*)
       write(45,*)
+!!$      write(46,*)
+      write(47,*)
    end do
 end do
 close(44)
 close(45)
+!!$close(46)
+close(47)
 end if
       
 do xx=1,ncx_d-1
@@ -1626,28 +1659,29 @@ if(ff == 0)then
      do j=1,nm(l)
         if ( G00(i,j) /= G00(i,j) )then
            G00=0.0_dp
-           s=1
+           s=1;ff=l
            exit
         end if
      end do
   end do
   !
-  if(s == 1 ) then
-     write(*,*)'using reduced eta for E =',E
-     call oldsancho(nm(l),E,sqrt(eta),H00(1:nm(l),1:nm(l)),A(1:nm(l),1:nm(l)),id(1:nm(l),1:nm(l)),G00(1:nm(l),1:nm(l)))
-     !
-     do i=1,nm(l)
-        do j=1,nm(l)
-           if ( G00(i,j) /= G00(i,j) )then
-              G00=0.0_dp
-              write(*,*)'NaN warning! Pb w lft snch. Eliminating E =',E
-              exit
-          ! else
-          !    write(*,*)'Convergence attained for E =',E
-           end if
-        end do
-     end do
-  end if
+!!$  if(s == 1 ) then
+!!$     write(*,*)'using reduced eta for E =',E
+!!$     call oldsancho(nm(l),E,sqrt(eta),H00(1:nm(l),1:nm(l)),A(1:nm(l),1:nm(l)),id(1:nm(l),1:nm(l)),G00(1:nm(l),1:nm(l)))
+!!$     !
+!!$     do i=1,nm(l)
+!!$        do j=1,nm(l)
+!!$           if ( G00(i,j) /= G00(i,j) )then
+!!$              G00=0.0_dp
+!!$              write(*,*)'NaN warning! Pb w lft snch. Eliminating E =',E
+!!$              ff=l
+!!$              exit
+!!$           !else
+!!$           !   write(*,*)'Convergence attained for E =',E
+!!$           end if
+!!$        end do
+!!$     end do
+!!$  end if
   H10(1:nm(l),1:nm(l))=TL(imyz,ihet(l))%H(1:NM(l),1:NM(l))  !!!! H_{1,0}
   call zgemm('n','n',nm(l),nm(l),nm(l),alpha,H10(1:nm(l),1:nm(l)),nm(l),G00(1:nm(l),1:nm(l)),nm(l),beta,A(1:nm(l),1:nm(l)),nm(l)) 
   call zgemm('n','c',nm(l),nm(l),nm(l),alpha,A(1:nm(l),1:nm(l)),nm(l),H10(1:nm(l),1:nm(l)),nm(l),beta,sigmal(1:nm(l),1:nm(l)),nm(l))  
@@ -1722,28 +1756,29 @@ if(ff == 0)then
      do j=1,nm(l)
         if ( G00(i,j) /= G00(i,j) )then
            G00=0.0_dp
-           s=1
+           s=1; ff=l
            exit
         end if
      end do
   end do
   !
-  if( s==1 ) then
-     write(*,*)'using reduced eta for E =',E
-     call oldsancho(nm(l),E,sqrt(eta),H00(1:nm(l),1:nm(l)),H10(1:nm(l),1:nm(l)),id(1:nm(l),1:nm(l)),G00(1:nm(l),1:nm(l)))
-     !
-     do i=1,nm(l)
-        do j=1,nm(l)
-           if ( G00(i,j) /= G00(i,j) )then
-              G00=0.0_dp
-              write(*,*)'NaN warning! Pb w rgt snch. Eliminating E =',E
-              exit
-           !else
-           !   write(*,*)'Convergence attained for E =',E
-           end if
-        end do
-     end do
-  end if
+!!$  if( s==1 ) then
+!!$     write(*,*)'using reduced eta for E =',E
+!!$     call oldsancho(nm(l),E,sqrt(eta),H00(1:nm(l),1:nm(l)),H10(1:nm(l),1:nm(l)),id(1:nm(l),1:nm(l)),G00(1:nm(l),1:nm(l)))
+!!$     !
+!!$     do i=1,nm(l)
+!!$        do j=1,nm(l)
+!!$           if ( G00(i,j) /= G00(i,j) )then
+!!$              G00=0.0_dp
+!!$              write(*,*)'NaN warning! Pb w rgt snch. Eliminating E =',E
+!!$              ff=l
+!!$              exit
+!!$           !else
+!!$           !   write(*,*)'Convergence attained for E =',E
+!!$           end if
+!!$        end do
+!!$     end do
+!!$  end if
   !!if( traccia(dimag(- G00(1:nm(l),1:nm(l)))) <= 0.0d0 )then 
   !!   G00=0.0_dp
   !!   ff=l
