@@ -856,48 +856,46 @@ end if
 t2=SECNDS(t1)
 WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
 !!! DEBUGGING FILES
-!if(ee==1)then
-do nee=1,Nop
-   EN=emin+emin_local+dble(nee-1)*Eop
-   DO xx=1,Ncx_d
-      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
-      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
-      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1) - g_lesser(nee,1:nm(xx),1:nm(xx),xx,1) ))
-      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,1)))
-      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,3)))
-      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1)))
-   end do
-   DO xx=1,Ncx_d-1
-      write(4600+scba_iter,*)xx,En, cur(ee,nee,xx,1)
-   end DO
-   write(4100+scba_iter,*)
-   write(4200+scba_iter,*)
-   write(4300+scba_iter,*)
-   write(4400+scba_iter,*)
-   !write(4500+scba_iter,*)
-   write(4600+scba_iter,*)
-end do
-close(4100+scba_iter)
-close(4200+scba_iter)
-close(4300+scba_iter)
-close(4400+scba_iter)
-!close(4500+scba_iter)
-close(4600+scba_iter)
-
-do xx=1,ncx_d-1
-   ttr=0.0_dp
-   do iyz=1,NKYZ
-      if(k_selec(iyz))then
-         imyz = ind_mk(iyz)
-         do nee=1,Nop
-            ttr=ttr+degeneracy(imyz)*w(ee)*cur(ee,nee,xx,imyz)
-         end do
-      end if
-   end do
-   write(4800+scba_iter,*)(xx-1),ttr/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
-end do
-close(4800+scba_iter)
-!endif
+!!$do nee=1,Nop
+!!$   EN=emin+emin_local+dble(nee-1)*Eop
+!!$   DO xx=1,Ncx_d
+!!$      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
+!!$      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
+!!$      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1) - g_lesser(nee,1:nm(xx),1:nm(xx),xx,1) ))
+!!$      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,1)))
+!!$      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,3)))
+!!$      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1)))
+!!$   end do
+!!$   DO xx=1,Ncx_d-1
+!!$      write(4600+scba_iter,*)xx,En, cur(ee,nee,xx,1)
+!!$   end DO
+!!$   write(4100+scba_iter,*)
+!!$   write(4200+scba_iter,*)
+!!$   write(4300+scba_iter,*)
+!!$   write(4400+scba_iter,*)
+!!$   !write(4500+scba_iter,*)
+!!$   write(4600+scba_iter,*)
+!!$end do
+!!$close(4100+scba_iter)
+!!$close(4200+scba_iter)
+!!$close(4300+scba_iter)
+!!$close(4400+scba_iter)
+!!$!close(4500+scba_iter)
+!!$close(4600+scba_iter)
+!!$
+!!$do xx=1,ncx_d-1
+!!$   ttr=0.0_dp
+!!$   do iyz=1,NKYZ
+!!$      if(k_selec(iyz))then
+!!$         imyz = ind_mk(iyz)
+!!$         do nee=1,Nop
+!!$            ttr=ttr+degeneracy(imyz)*w(ee)*cur(ee,nee,xx,imyz)
+!!$         end do
+!!$      end if
+!!$   end do
+!!$   write(4800+scba_iter,*)(xx-1),ttr/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+!!$end do
+!!$close(4800+scba_iter)
 !!!! END OF DEBUGGING FILES
      
 !xx=ncx_d; nee=nop/2
@@ -1287,8 +1285,8 @@ if(phonons)then
    OPEN(UNIT=43,FILE=TRIM(outdir)//'scat_Qdens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=44,FILE=TRIM(outdir)//'scat_Rin_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=45,FILE=TRIM(outdir)//'scat_Rout_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
-   !OPEN(UNIT=46,FILE=TRIM(outdir)//'scat_Jdx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=47,FILE=TRIM(outdir)//'scat_Jdxx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
+   OPEN(UNIT=51,FILE=TRIM(outdir)//'scat_Qx_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
 else
    OPEN(UNIT=10,FILE=TRIM(outdir)//'bal_pdens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
    OPEN(UNIT=20,FILE=TRIM(outdir)//'bal_ndens_convergence_vd_'//TRIM(STRINGA(ss))//'_vg_'//TRIM(STRINGA(gg))//'.dat',STATUS='replace')
@@ -1332,7 +1330,6 @@ do nee=1,Nop
          end do
          write(40,*)(xx-1)*ac1*1.0d7,EN,sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
       end do
-      
       sums=0.0_dp
       sumt=0.0_dp
       do iyz=1,nkyz
@@ -1343,6 +1340,7 @@ do nee=1,Nop
          end if
       end do
       write(50,*)EN,sumt,sums
+      !
       if (phonons) then
       do  xx=1,ncx_d-2
          sumt=0.0_dp
@@ -1359,10 +1357,9 @@ do nee=1,Nop
          end do
          write(43,*)(xx)*ac1*1.0d7,EN,-EN*sumt/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
       end do
-      write(142,*)
       write(42,*)
       write(43,*)
-      end if
+   end if
       
       write(10,*)
       write(20,*)
@@ -1430,10 +1427,31 @@ if(phonons)then
       write(47,*)
    end do
 end do
+close(42)
+close(43)
 close(44)
 close(45)
 !!$close(46)
 close(47)
+
+do xx=1,ncx_d-2
+   ttr=0.0_dp
+   do iyz=1,NKYZ
+      if(k_selec(iyz))then
+         imyz =  ind_mk(iyz) 
+         do ee=1,Nsub
+            do nee=1,Nop
+               emin_local=en_global(ee) !local minimum
+               EN=emin+emin_local+dble(nee-1)*Eop
+               ttr=ttr+degeneracy(imyz)*w(ee)* (-EN) * (cur(ee,nee,xx+1,imyz)-cur(ee,nee,xx,imyz))
+            end do
+         end do
+      end if
+   end do
+   write(51,*)(xx)*ac1*1.0d7,ttr/dble(NCY*NCZ)/ac1/(hbar*2.0_dp*pi)*ELCH**2
+end do
+close(51)
+
 end if
       
 do xx=1,ncx_d-1
@@ -1456,20 +1474,14 @@ close(10)
 close(20)
 close(30)
 close(40)
-!close(47)
-!if(Jz)close(48)
-!if(Jz)close(49)
 close(50)
 close(41)
-close(42)
-close(43)
 
 deallocate(trans)
 deallocate(ldos)
 deallocate(zdos)
 deallocate(ndos)
 deallocate(pdos)
-!if(Jz)deallocate(Jdensz)
 deallocate(cur)
 deallocate(dosn)
 deallocate(dosp)
