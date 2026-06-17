@@ -459,10 +459,10 @@ end do  ! end of loop over kyz
   
   call omp_set_num_threads(min(Nomp,Nop)) !!! this sets the environment variable OMP_NUM_THREADS 
   
-  if(phonons)ALLOCATE(sigma_greater_ph(1:Nop,1:NMAX,1:NMAX,1:Ncx_d,1:nmk)); sigma_greater_ph=0.0_dp
-  if(phonons)ALLOCATE(sigma_lesser_ph(1:Nop,1:NMAX,1:NMAX,1:Ncx_d,1:nmk)); sigma_lesser_ph=0.0_dp
-  if(phonons)ALLOCATE(sigma_greater_ph_prev(1:Nop,1:NMAX,1:NMAX,1:Ncx_d,1:nmk)); sigma_greater_ph_prev=0.0_dp
-  if(phonons)ALLOCATE(sigma_lesser_ph_prev(1:Nop,1:NMAX,1:NMAX,1:Ncx_d,1:nmk)); sigma_lesser_ph_prev=0.0_dp
+  if(phonons)ALLOCATE(sigma_greater_ph(1:NMAX,1:NMAX,1:Ncx_d,1:nmk,1:Nop)); sigma_greater_ph=0.0_dp
+  if(phonons)ALLOCATE(sigma_lesser_ph(1:NMAX,1:NMAX,1:Ncx_d,1:nmk,1:Nop)); sigma_lesser_ph=0.0_dp
+  if(phonons)ALLOCATE(sigma_greater_ph_prev(1:NMAX,1:NMAX,1:Ncx_d,1:nmk,1:Nop)); sigma_greater_ph_prev=0.0_dp
+  if(phonons)ALLOCATE(sigma_lesser_ph_prev(1:NMAX,1:NMAX,1:Ncx_d,1:nmk,1:Nop)); sigma_lesser_ph_prev=0.0_dp
   if(phonons)ALLOCATE(SCBA_error(1:Nop),SCBA_x(1:Nop),SCBA_f(1:Nop)); SCBA_error=1.0_dp
 
   do ee=1,Nsub
@@ -478,7 +478,7 @@ end do  ! end of loop over kyz
         sigma_greater_ph_prev=0.0_dp
         sigma_lesser_ph_prev =0.0_dp
         
-     ALLOCATE(g_lesser(Nop,NMAX,NMAX,ncx_d,NMK),g_greater(Nop,NMAX,NMAX,Ncx_d,NMK))
+     ALLOCATE(g_lesser(NMAX,NMAX,ncx_d,NMK,Nop),g_greater(NMAX,NMAX,Ncx_d,NMK,Nop))
         g_lesser  = 0.0_dp
         g_greater = 0.0_dp
         
@@ -507,7 +507,7 @@ end do  ! end of loop over kyz
         do nee=1,Nop
         
            EN=emin+emin_local+dble(nee-1)*Eop
-           T(1:NMAX,1:NMAX,1:Ncx_d)=sigma_lesser_ph_prev(nee,1:NMAX,1:NMAX,1:Ncx_d,imyz);  X(1:NMAX,1:NMAX,1:Ncx_d)=sigma_greater_ph_prev(nee,1:NMAX,1:NMAX,1:Ncx_d,imyz)
+           T(1:NMAX,1:NMAX,1:Ncx_d)=sigma_lesser_ph_prev(1:NMAX,1:NMAX,1:Ncx_d,imyz,nee);  X(1:NMAX,1:NMAX,1:Ncx_d)=sigma_greater_ph_prev(1:NMAX,1:NMAX,1:Ncx_d,imyz,nee)
            call RGF(NMAX,flag(nee,imyz),EN,mus,mud,Hi(1:NMAX,1:NMAX,1:Ncx_d,imyz),&
                 T(1:NMAX,1:NMAX,1:Ncx_d),X(1:NMAX,1:NMAX,1:Ncx_d),&
                 g_lesser_diag_local(1:NMAX,1:NMAX,1:Ncx_d),g_greater_diag_local(1:NMAX,1:NMAX,1:Ncx_d),g_r_diag_local(1:NMAX,1:NMAX,1:Ncx_d),&
@@ -515,8 +515,8 @@ end do  ! end of loop over kyz
            cur(ee,nee,1:Ncx_d-1,imyz)=pt(1:Ncx_d-1)
 
            do xx=1,ncx_d
-              g_lesser (nee,1:nm(xx),1:nm(xx),xx,imyz) = (g_lesser_diag_local (1:nm(xx),1:nm(xx),xx) - transpose(conjg(g_lesser_diag_local (1:nm(xx),1:nm(xx),xx))))/2.0_dp
-              g_greater(nee,1:nm(xx),1:nm(xx),xx,imyz) = (g_greater_diag_local(1:nm(xx),1:nm(xx),xx) - transpose(conjg(g_greater_diag_local(1:nm(xx),1:nm(xx),xx))))/2.0_dp
+              g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee) = (g_lesser_diag_local (1:nm(xx),1:nm(xx),xx) - transpose(conjg(g_lesser_diag_local (1:nm(xx),1:nm(xx),xx))))/2.0_dp
+              g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee) = (g_greater_diag_local(1:nm(xx),1:nm(xx),xx) - transpose(conjg(g_greater_diag_local(1:nm(xx),1:nm(xx),xx))))/2.0_dp
            end do
 
            
@@ -625,29 +625,29 @@ end do  ! end of loop over kyz
                       IF(nee <= (NdE+1))THEN
                           IF(nee <= Nop-(NdE+1))THEN
                              ! E+Eop
-                             C(1:nn,1:nn) =  (1.0_dp - tint) *  g_lesser (nee+NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp ) + &
-                                  (tint) * g_lesser (nee+(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp )
-                             D(1:nn,1:nn) =  (1.0_dp - tint) * g_greater(nee+NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor )  + &
-                                  (tint) * g_greater(nee+(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor )
+                             C(1:nn,1:nn) =  (1.0_dp - tint) *  g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+NdE)*( bose_factor + 1.0_dp ) + &
+                                  (tint) * g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+(NdE+1))*( bose_factor + 1.0_dp )
+                             D(1:nn,1:nn) =  (1.0_dp - tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+NdE)*( bose_factor )  + &
+                                  (tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+(NdE+1))*( bose_factor )
                           END IF
                        ELSE
                           IF(nee <= Nop-(NdE+1))THEN
                              ! E+Eop and E-Eop
-                             C(1:nn,1:nn) = (1.0_dp - tint) * g_lesser (nee+NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp ) + &
-                                  (tint) * g_lesser (nee+(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp ) + &
-                                  (1.0_dp - tint) * g_lesser (nee-NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor ) + &
-                                  (tint) * g_lesser (nee-(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor )
+                             C(1:nn,1:nn) = (1.0_dp - tint) * g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+NdE)*( bose_factor + 1.0_dp ) + &
+                                  (tint) * g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+(NdE+1))*( bose_factor + 1.0_dp ) + &
+                                  (1.0_dp - tint) * g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-NdE)*( bose_factor ) + &
+                                  (tint) * g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-(NdE+1))*( bose_factor )
  !                            
-                             D(1:nn,1:nn) = (1.0_dp - tint) * g_greater(nee+NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor ) + &
-                                  (tint) * g_greater(nee+(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor ) + &
-                                  (1.0_dp - tint) * g_greater(nee-NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp ) + &
-                                  (tint) * g_greater(nee-(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp )
+                             D(1:nn,1:nn) = (1.0_dp - tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+NdE)*( bose_factor ) + &
+                                  (tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee+(NdE+1))*( bose_factor ) + &
+                                  (1.0_dp - tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-NdE)*( bose_factor + 1.0_dp ) + &
+                                  (tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-(NdE+1))*( bose_factor + 1.0_dp )
                           ELSE 
                              ! E-Eop
-                             C(1:nn,1:nn) =  (1.0_dp - tint) *  g_lesser (nee-NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor )  + &
-                                  (tint) * g_lesser (nee-(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor ) 
-                             D(1:nn,1:nn) =  (1.0_dp - tint) * g_greater(nee-NdE,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp )  + &
-                                  (tint) * g_greater(nee-(NdE+1),1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz)*( bose_factor + 1.0_dp ) 
+                             C(1:nn,1:nn) =  (1.0_dp - tint) *  g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-NdE)*( bose_factor )  + &
+                                  (tint) * g_lesser (1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-(NdE+1))*( bose_factor ) 
+                             D(1:nn,1:nn) =  (1.0_dp - tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-NdE)*( bose_factor + 1.0_dp )  + &
+                                  (tint) * g_greater(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,imyz,nee-(NdE+1))*( bose_factor + 1.0_dp ) 
                           END IF
                        END IF
                        ! end if
@@ -667,7 +667,7 @@ end do  ! end of loop over kyz
                        call zgemm('n','n',nn,nn,nn,alpha,U(1:nn,1:nn),nn,C(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn)
                        call zgemm('n','c',nn,nn,nn,alpha,B(1:nn,1:nn),nn,U(1:nn,1:nn),nn,beta,A(1:nn,1:nn),nn)
                        !
-                       sigma_lesser_ph(nee,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz) = sigma_lesser_ph(nee,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz)+&
+                       sigma_lesser_ph(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz,nee) = sigma_lesser_ph(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz,nee)+&
                             degeneracy(imyz)/g_spin/dble(NQX*NCY*NCZ)*&
                             A(1:nn,1:nn)
                        !
@@ -675,7 +675,7 @@ end do  ! end of loop over kyz
                        call zgemm('n','n',nn,nn,nn,alpha,U(1:nn,1:nn),nn,D(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn) 
                        call zgemm('n','c',nn,nn,nn,alpha,B(1:nn,1:nn),nn,U(1:nn,1:nn),nn,beta,A(1:nn,1:nn),nn)      
                        !
-                       sigma_greater_ph(nee,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz) = sigma_greater_ph(nee,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz)+&
+                       sigma_greater_ph(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz,nee) = sigma_greater_ph(1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,1+(in_bnd-1)*nkx0:(in_bnd-1)*nkx0+nn,xx,jmyz,nee)+&
                             degeneracy(imyz)/g_spin/dble(NQX*NCY*NCZ)*&
                             A(1:nn,1:nn)
                        !
@@ -738,12 +738,12 @@ end if
                          ! E+Eop_g
                          
                          C(1:nm(xx),1:nm(xx))=&
-                              Dop_g_x(xx)*g_lesser (nee+Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g + 1.0_dp ) +&
-                              Dac_x(xx) * g_lesser (nee,1:nm(xx),1:nm(xx),xx,imyz)
+                              Dop_g_x(xx)*g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                              Dac_x(xx) * g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee)
                          
                          D(1:nm(xx),1:nm(xx))=&
-                              Dop_g_x(xx)*g_greater(nee+Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g ) +&
-                              Dac_x(xx) * g_greater(nee,1:nm(xx),1:nm(xx),xx,imyz)
+                              Dop_g_x(xx)*g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g ) +&
+                              Dac_x(xx) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee)
                          
                       END IF
                       
@@ -753,25 +753,25 @@ end if
                          ! E+Eop_g and E-Eop_g
                          
                          C(1:nm(xx),1:nm(xx))=&
-                              Dop_g_x(xx)*g_lesser (nee+Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g + 1.0_dp ) +&
-                              Dop_g_x(xx)*g_lesser (nee-Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g )  +&
-                              Dac_x(xx) * g_lesser (nee,1:nm(xx),1:nm(xx),xx,imyz)
+                              Dop_g_x(xx)*g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                              Dop_g_x(xx)*g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g )  +&
+                              Dac_x(xx) * g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee)
                          
                          D(1:nm(xx),1:nm(xx))=&
-                              Dop_g_x(xx)*g_greater(nee+Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g ) + &
-                              Dop_g_x(xx)*g_greater(nee-Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g + 1.0_dp ) +&
-                              Dac_x(xx) * g_greater(nee,1:nm(xx),1:nm(xx),xx,imyz)
+                              Dop_g_x(xx)*g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g ) + &
+                              Dop_g_x(xx)*g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                              Dac_x(xx) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee)
                          
                       ELSE 
                          ! E-Eop_g
                          
                          C(1:nm(xx),1:nm(xx))=&
-                              Dop_g_x(xx)*g_lesser (nee-Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g ) +&
-                              Dac_x(xx) * g_lesser (nee,1:nm(xx),1:nm(xx),xx,imyz)
+                              Dop_g_x(xx)*g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g ) +&
+                              Dac_x(xx) * g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee)
                          
                          D(1:nm(xx),1:nm(xx))=&
-                              Dop_g_x(xx)*g_greater(nee-Nop_g_x(xx),1:nm(xx),1:nm(xx),xx,imyz)* ( n_bose_g + 1.0_dp ) +&
-                              Dac_x(xx) * g_greater(nee,1:nm(xx),1:nm(xx),xx,imyz)  
+                              Dop_g_x(xx)*g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                              Dac_x(xx) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee)  
                          
                       END IF
                    END IF
@@ -781,13 +781,13 @@ end if
                       call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,U(1:nm(xx),1:nm(xx)),nm(xx),C(1:nm(xx),1:nm(xx)),nm(xx),beta,B(1:nm(xx),1:nm(xx)),nm(xx))
                       call zgemm('n','c',nm(xx),nm(xx),nm(xx),alpha,B(1:nm(xx),1:nm(xx)),nm(xx),U(1:nm(xx),1:nm(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
                       
-                      sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)=sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)+&
+                      sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)=sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)+&
                            1.0_dp/dble(nqx*NCY*NCZ) * A(1:nm(xx),1:nm(xx))
                       
                       call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,U(1:nm(xx),1:nm(xx)),nm(xx),D(1:nm(xx),1:nm(xx)),nm(xx),beta,B(1:nm(xx),1:nm(xx)),nm(xx)) 
                       call zgemm('n','c',nm(xx),nm(xx),nm(xx),alpha,B(1:nm(xx),1:nm(xx)),nm(xx),U(1:nm(xx),1:nm(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))      
                                             
-                      sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)=sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)+&
+                      sigma_greater_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)=sigma_greater_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)+&
                            1.0_dp/dble(nqx*NCY*NCZ) * A(1:nm(xx),1:nm(xx))
                    enddo
                    
@@ -798,21 +798,21 @@ end if
                    IF(nee <= (Nop_so+1))THEN
                           IF(nee <= Nop-(Nop_so+1))THEN
                              ! E+Eop
-                             C(1:nm(xx),1:nm(xx)) = (Dop_so) *  g_lesser (nee+Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*(  n_bose_so  + 1.0_dp ) 
-                             D(1:nm(xx),1:nm(xx)) = (Dop_so) * g_greater(nee+Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*(  n_bose_so )  
+                             C(1:nm(xx),1:nm(xx)) = (Dop_so) *  g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_so)*(  n_bose_so  + 1.0_dp ) 
+                             D(1:nm(xx),1:nm(xx)) = (Dop_so) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_so)*(  n_bose_so )  
                           END IF
                        ELSE
                           IF(nee <= Nop-(Nop_so+1))THEN
                              ! E+Eop and E-Eop
-                             C(1:nm(xx),1:nm(xx)) =   (Dop_so) * g_lesser (nee+Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*(  n_bose_so + 1.0_dp ) + &
-                                  (Dop_so) * g_lesser (nee-Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*( n_bose_so )  
+                             C(1:nm(xx),1:nm(xx)) =   (Dop_so) * g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_so)*(  n_bose_so + 1.0_dp ) + &
+                                  (Dop_so) * g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_so)*( n_bose_so )  
                               !                            
-                             D(1:nm(xx),1:nm(xx)) =   (Dop_so) * g_greater(nee+Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*( n_bose_so  ) + &
-                                  (Dop_so) * g_greater(nee-Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*(  n_bose_so  + 1.0_dp )
+                             D(1:nm(xx),1:nm(xx)) =   (Dop_so) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee+Nop_so)*( n_bose_so  ) + &
+                                  (Dop_so) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_so)*(  n_bose_so  + 1.0_dp )
                           ELSE 
                              ! E-Eop
-                             C(1:nm(xx),1:nm(xx)) =   (Dop_so) *  g_lesser (nee-Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*(  n_bose_so  )
-                             D(1:nm(xx),1:nm(xx)) =   (Dop_so) * g_greater(nee-Nop_so,1:nm(xx),1:nm(xx),xx,imyz)*( n_bose_so + 1.0_dp )
+                             C(1:nm(xx),1:nm(xx)) =   (Dop_so) *  g_lesser (1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_so)*(  n_bose_so  )
+                             D(1:nm(xx),1:nm(xx)) =   (Dop_so) * g_greater(1:nm(xx),1:nm(xx),xx,imyz,nee-Nop_so)*( n_bose_so + 1.0_dp )
                           END IF
                        END IF
 !      
@@ -823,13 +823,13 @@ end if
                           call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,U(1:nm(xx),1:nm(xx)),nm(xx),C(1:nm(xx),1:nm(xx)),nm(xx),beta,B(1:nm(xx),1:nm(xx)),nm(xx))
                           call zgemm('n','c',nm(xx),nm(xx),nm(xx),alpha,B(1:nm(xx),1:nm(xx)),nm(xx),U(1:nm(xx),1:nm(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
                       
-                          sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)=sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)+&
+                          sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)=sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)+&
                                1.0_dp/dble(nqx*NCY*NCZ) * A(1:nm(xx),1:nm(xx))
                       
                           call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,U(1:nm(xx),1:nm(xx)),nm(xx),D(1:nm(xx),1:nm(xx)),nm(xx),beta,B(1:nm(xx),1:nm(xx)),nm(xx)) 
                           call zgemm('n','c',nm(xx),nm(xx),nm(xx),alpha,B(1:nm(xx),1:nm(xx)),nm(xx),U(1:nm(xx),1:nm(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))      
                                             
-                          sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)=sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,jmyz)+&
+                          sigma_greater_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)=sigma_greater_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)+&
                                1.0_dp/dble(nqx*NCY*NCZ) * A(1:nm(xx),1:nm(xx))
                           !
                        end do
@@ -859,12 +859,12 @@ WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
 !!$do nee=1,Nop
 !!$   EN=emin+emin_local+dble(nee-1)*Eop
 !!$   DO xx=1,Ncx_d
-!!$      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1) - g_lesser(nee,1:nm(xx),1:nm(xx),xx,1) ))
-!!$      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,1)))
-!!$      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (nee,1:nm(xx),1:nm(xx),xx,3)))
-!!$      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (nee,1:nm(xx),1:nm(xx),xx,1)))
+!!$      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,1,nee)))
+!!$      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(1:nm(xx),1:nm(xx),xx,1,nee)))
+!!$      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (1:nm(xx),1:nm(xx),xx,1,nee) - g_lesser(1:nm(xx),1:nm(xx),xx,1,nee) ))
+!!$      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (1:nm(xx),1:nm(xx),xx,1,nee)))
+!!$      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (1:nm(xx),1:nm(xx),xx,3,nee)))
+!!$      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (1:nm(xx),1:nm(xx),xx,1,nee)))
 !!$   end do
 !!$   DO xx=1,Ncx_d-1
 !!$      write(4600+scba_iter,*)xx,En, cur(ee,nee,xx,1)
@@ -898,18 +898,6 @@ WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
 !!$close(4800+scba_iter)
 !!!! END OF DEBUGGING FILES
      
-!xx=ncx_d; nee=nop/2
-!do i=1,nm(xx)
-!do j=1,nm(xx)
-!write(31,*)i,j,dble(sigma_lesser_ph(nee,i,j,xx,1))
-!write(3200+scba_iter,*)i,j,aimag(sigma_lesser_ph(nee,i,j,xx,1))
-!write(30,*)i,j,abs(el_ph_mtrx(1,1,1,1)%M(1,i,j))
-!end do
-!write(30,*)
-!write(31,*)
-!write(3200+scba_iter,*)
-!end do
-!stop
 !!!  omega=1.0_dp-scba_alpha
   
   SCBA_f=0.0_dp
@@ -926,9 +914,9 @@ WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
            DO xx=1,Ncx_D
               do i=1,NM(xx)
                  
-                 SCBA_f(nee)=SCBA_f(nee)+((dimag(sigma_lesser_ph(nee,i,i,xx,jmyz)-sigma_lesser_ph_prev(nee,i,i,xx,jmyz)))**2 +&
-                      (dimag(sigma_greater_ph(nee,i,i,xx,jmyz)-sigma_greater_ph_prev(nee,i,i,xx,jmyz)))**2   )
-                 SCBA_x(nee)=SCBA_x(nee)+((dimag(sigma_lesser_ph(nee,i,i,xx,jmyz)))**2 + (dimag(sigma_greater_ph(nee,i,i,xx,jmyz)))**2)
+                 SCBA_f(nee)=SCBA_f(nee)+((dimag(sigma_lesser_ph(i,i,xx,jmyz,nee)-sigma_lesser_ph_prev(i,i,xx,jmyz,nee)))**2 +&
+                      (dimag(sigma_greater_ph(i,i,xx,jmyz,nee)-sigma_greater_ph_prev(i,i,xx,jmyz,nee)))**2   )
+                 SCBA_x(nee)=SCBA_x(nee)+((dimag(sigma_lesser_ph(i,i,xx,jmyz,nee)))**2 + (dimag(sigma_greater_ph(i,i,xx,jmyz,nee)))**2)
                  
               end do
            END DO
@@ -941,19 +929,20 @@ WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
   SCBA_error(:)=SCBA_f(:)/(SCBA_x(:) + 1.0d-16)
   SCBA_scalar=sum(sqrt(SCBA_f(:))) /(sum(sqrt(SCBA_x(:))) + 1.0d-16)
 
+  do nee=1,Nop
   DO jyz=1,NKYZ
      if(k_selec(jyz))then
         jmyz = ind_mk(jyz)
         
         DO xx=1,Ncx_D
-           sigma_lesser_ph_prev(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz)=sigma_lesser_ph_prev(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz) + &
-                (SCBA_alpha)*(sigma_lesser_ph(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz)-sigma_lesser_ph_prev(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz))     
-           sigma_greater_ph_prev(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz)=sigma_greater_ph_prev(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz) + &
-                (SCBA_alpha)*(sigma_greater_ph(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz)-sigma_greater_ph_prev(1:Nop,1:nm(xx),1:nm(xx),xx,jmyz))
+           sigma_lesser_ph_prev(1:nm(xx),1:nm(xx),xx,jmyz,nee)=sigma_lesser_ph_prev(1:nm(xx),1:nm(xx),xx,jmyz,nee) + &
+                (SCBA_alpha)*(sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)-sigma_lesser_ph_prev(1:nm(xx),1:nm(xx),xx,jmyz,nee))     
+           sigma_greater_ph_prev(1:nm(xx),1:nm(xx),xx,jmyz,nee)=sigma_greater_ph_prev(1:nm(xx),1:nm(xx),xx,jmyz,nee) + &
+                (SCBA_alpha)*(sigma_greater_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)-sigma_greater_ph_prev(1:nm(xx),1:nm(xx),xx,jmyz,nee))
         END DO
      end if
   END DO
-
+end do
   write(*,*)ee,'scba_iter',SCBA_iter,SCBA_scalar
   
 END DO ! END of the SCBA di Born
@@ -994,7 +983,7 @@ do iyz=1,NKYZ !loop over kyz
         !$omp atomic
         conb(imyz) = conb(imyz) + degeneracy(imyz)*w(ee)*(tr)
         !$omp end atomic
-        T(1:NMAX,1:NMAX,1:Ncx_d)=sigma_lesser_ph_prev(nee,1:NMAX,1:NMAX,1:Ncx_d,imyz);  X(1:NMAX,1:NMAX,1:Ncx_d)=sigma_greater_ph_prev(nee,1:NMAX,1:NMAX,1:Ncx_d,imyz)
+        T(1:NMAX,1:NMAX,1:Ncx_d)=sigma_lesser_ph_prev(1:NMAX,1:NMAX,1:Ncx_d,imyz,nee);  X(1:NMAX,1:NMAX,1:Ncx_d)=sigma_greater_ph_prev(1:NMAX,1:NMAX,1:Ncx_d,imyz,nee)
         call RGF(NMAX,flag(nee,imyz),EN,mus,mud,Hi_loc,&
              T(1:NMAX,1:NMAX,1:Ncx_d),X(1:NMAX,1:NMAX,1:Ncx_d),&
              g_lesser_diag_local,g_greater_diag_local,g_r_diag_local,tr,tre,pt)
@@ -1037,10 +1026,10 @@ do iyz=1,NKYZ !loop over kyz
      if(phonons)then  
         do xx=1,ncx_d
            allocate( C(NM(xx),NM(xx)), B(NM(xx),NM(xx)) )
-           B(1:NM(xx),1:NM(xx)) = sigma_lesser_ph_prev(nee,1:NM(xx),1:NM(xx),xx,imyz); C(1:NM(xx),1:NM(xx)) = g_greater_diag_local(1:NM(xx),1:NM(xx),xx)
+           B(1:NM(xx),1:NM(xx)) = sigma_lesser_ph_prev(1:NM(xx),1:NM(xx),xx,imyz,nee); C(1:NM(xx),1:NM(xx)) = g_greater_diag_local(1:NM(xx),1:NM(xx),xx)
            call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,B(1:NM(xx),1:NM(xx)),nm(xx),C(1:NM(xx),1:NM(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
            R_in (ee,nee,xx,imyz)=traccia(dble(A(1:nm(xx),1:nm(xx))))
-           B(1:NM(xx),1:NM(xx)) = sigma_greater_ph_prev(nee,1:NM(xx),1:NM(xx),xx,imyz); C(1:NM(xx),1:NM(xx)) = g_lesser_diag_local(1:NM(xx),1:NM(xx),xx)
+           B(1:NM(xx),1:NM(xx)) = sigma_greater_ph_prev(1:NM(xx),1:NM(xx),xx,imyz,nee); C(1:NM(xx),1:NM(xx)) = g_lesser_diag_local(1:NM(xx),1:NM(xx),xx)
            call zgemm('n','n',nm(xx),nm(xx),nm(xx),alpha,B(1:NM(xx),1:NM(xx)),nm(xx),C(1:NM(xx),1:NM(xx)),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
            R_out(ee,nee,xx,imyz)=traccia(dble(A(1:nm(xx),1:nm(xx))))
            deallocate(C,B)
