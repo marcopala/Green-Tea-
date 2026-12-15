@@ -126,7 +126,7 @@ MODULE indata
   REAL(DP), ALLOCATABLE :: deg_kx(:), deg_ky(:), deg_kz(:), deg_kyz(:), kv_max(:,:), kc_min(:,:), off_set(:)
 
   LOGICAL,  ALLOCATABLE :: k_selec(:),modes_selec(:)
-  LOGICAL               :: phonons, uni_phonons, dfpt 
+  LOGICAL               :: phonons, uni_phonons, dfpt, proj 
   
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   
@@ -149,7 +149,7 @@ MODULE indata
      complex(dp), allocatable :: H(:,:)
   end type H_blocks
   type(H_blocks),allocatable :: HL(:,:), TL(:,:), ULCBB(:,:),  psibb(:,:)
-  type(H_blocks),allocatable :: Si_m05(:,:), Si_p05(:,:), Si(:,:), psipsi(:,:)
+  type(H_blocks),allocatable :: Si_m05(:,:), Si_p05(:,:), Si(:,:), SC(:,:), psipsi(:,:)
   
   type M_blocks
      COMPLEX(DP), ALLOCATABLE :: M(:,:,:)
@@ -289,7 +289,7 @@ MODULE indata
        &  Nomp_PP
   NAMELIST /indata_energy/                     &
        &  dfpt, in_bnd, fi_bnd,                &
-       &  uni_phonons,                         &
+       &  uni_phonons, proj,                        &
        &  Eop,                                 &
        &  Nop_g,                               &
        &  Dop_g,                               &
@@ -391,6 +391,7 @@ CONTAINS
     num_mat=1
     num_reg=1 
     num_het=0
+    proj=.false.
     uni_phonons=.true.
     top_gate=.false.
     bot_gate=.false.
@@ -424,11 +425,11 @@ CONTAINS
     Nop_g=1
     Dac=0.0_dp
     Nsub=1
-    seuil=1.0d1
     SCBA_alpha=1.0_dp
     SCBA_max_iter=50
     SCBA_tolerance=1.0d-3
     eta=1.0d-6
+    seuil=eta*1.0d3
     TEMP=300.0_dp
     NUMBZ=0
     BZMIN=0.0_dp
@@ -604,7 +605,8 @@ CONTAINS
    !!!! allocate(U_PSI(NKyz,num_mat))
     allocate(Si(NMK,num_mat))   
     allocate(Si_p05(NMK,num_mat))  
-    allocate(Si_m05(NMK,num_mat))  
+    allocate(Si_m05(NMK,num_mat)) 
+    allocate(SC(NMK,num_mat))  
 
     allocate(PSI_charge(NMK,num_mat))
     allocate(psipsi(NMK,num_mat))

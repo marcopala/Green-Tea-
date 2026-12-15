@@ -35,7 +35,7 @@ REAL(DP), INTENT(OUT)    :: ISDcurrent,IDScurrent,IDScurrentb
 REAL(DP), INTENT(OUT)    :: charge_n(1:NTOT_X,1:NTOT_Y,1:NTOT_Z)
 REAL(DP), INTENT(OUT)    :: charge_p(1:NTOT_X,1:NTOT_Y,1:NTOT_Z)
 
-INTEGER                  :: i, j, l, n, is, ix, iqx, iy, iz, ip, ii, xx, ll, pp, nn, nde, indij(Ngt,Ngt)
+INTEGER                  :: i, j, l, n, is, ix, iqx, iy, iz, ip, ii, xx, ll, pp, nn, nni,nnf,nde, indij(Ngt,Ngt)
 INTEGER                  :: Nop,ref_index, nmax, ee, nee, nsol, SCBA_iter, comp_ch(NCX_D)
 
 REAL(DP)                 :: Gcon, en, epsilon, emin_local, bose_factor, tint
@@ -63,6 +63,10 @@ COMPLEX(dp), allocatable :: dosn(:,:,:,:),dosp(:,:,:,:)
 COMPLEX(dp), allocatable :: dosn_loc(:,:,:),dosp_loc(:,:,:),Hi_loc(:,:,:)
 COMPLEX(dp), allocatable :: U(:,:), GBB(:,:), Gcc(:,:), A(:,:), B(:,:), C(:,:),D(:,:),T(:,:,:),X(:,:,:)
 REAL(DP), allocatable    :: subband(:,:,:), neutr(:,:)
+COMPLEX(DP), allocatable ::  Ann(:,:), A_Nn(:,:), U_nn(:,:), P_Nn(:,:,:) 
+COMPLEX(DP), allocatable :: SNn(:,:), S_nn(:,:)
+COMPLEX(DP), allocatable :: g_nn_l(:,:,:,:,:), g_nn_g(:,:,:,:,:)
+COMPLEX(DP), allocatable :: Sig_nn_l(:,:,:,:), Sig_nn_g(:,:,:,:)
 REAL(dp), allocatable    :: pt(:), CR(:,:), Ry(:), Rz(:)
 REAL(dp), allocatable    :: Dac_x(:),Dop_g_x(:)
 INTEGER,  allocatable    :: Nop_g_x(:)
@@ -436,6 +440,38 @@ end do  ! end of loop over kyz
   
   allocate(flag(Nop,NMK));flag=0
   
+!!!!!!!!!! define proj !!!!!!!!!!!!
+if(phonons.and.proj)then 
+   !!! We assume in_bnd is the first band with nkx  !!!  
+   !!! TO DO : general formulation for band with different kx !!!
+   !! What I do :
+   !! P = S*(S_cond)^-1;  P_{mn}=<Phi_m|Phi_nn*_i>  
+   !! Phi_nn* : element duale du subspace choisi (eq 5 de Soriano et al. mais calculé sur le subspace)
+   !! On ne prend pas le duale sur tout l'espace car les élements du subspace aurait des composantes
+   !! sur les éléments qu'on retire ce qui recréerait la divergence..
+   !! On projete les elements de la base dans la base duale du subspace
+   nn=(fi_bnd-in_bnd+1)*nkx  
+   nni=1+(in_bnd-1)*nkx0
+   nnf=(in_bnd-1)*nkx0+nn
+   write(*,*)'nn,nni,nnf =',nn,nni,nnf
+   xx=1
+   allocate(P_Nn(1:NMAX,1:nn,1:NMK)); P_Nn=0.0_dp
+
+   do iyz=1,NKYZ
+      if(k_selec(iyz))then
+         imyz = ind_mk(iyz)
+         allocate(S_nn(1:nn,1:nn));S_nn=0.0_dp
+         S_nn(1:nn,1:nn)=Si(imyz,imat(xx))%H(nni:nnf,nni:nnf) 
+         call invert(S_nn(1:nn,1:nn),nn,nn)   !!! (S_cond_bnd)^-1
+         allocate(SNn(1:NMAX,1:nn));SNn=0.0_dp
+         SNn(1:NMAX,1:nn)=Si(imyz,imat(xx))%H(1:NMAX,nni:nnf)  !! S = <Phi_n|Phi_m>
+         call zgemm('n','n',NMAX,nn,nn,alpha,SNn(1:NMAX,1:nn),NMAX,&
+         S_nn(1:nn,1:nn),nn,beta,P_Nn(1:NMAX,1:nn,imyz),NMAX)   
+      deallocate(S_nn,SNn)
+      endif
+   enddo
+end if
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   IF(Nop.eq.0)THEN
      write(*,*) 'NOP null, stopping the job...'
@@ -704,7 +740,214 @@ end if
 
      sigma_lesser_ph=0.0_dp
      sigma_greater_ph=0.0_dp
-     
+
+     if (proj) then ! start computing sigma with projection
+        
+     nn=(fi_bnd-in_bnd+1)*nkx  
+     nni=1+(in_bnd-1)*nkx0
+     nnf=(in_bnd-1)*nkx0+nn
+        
+
+      allocate(g_nn_l(nn,nn,ncx_d,NMK,Nop)); g_nn_l=0.0_dp
+      allocate(g_nn_g(nn,nn,ncx_d,NMK,Nop)); g_nn_g=0.0_dp
+      !$omp parallel default(none) private(nee,xx,iyz,imyz,A) &
+      !$omp shared(Nop,ncx_d,NKYZ,nmax,nn,k_selec,ind_mk,P_Nn,g_lesser,g_greater,g_nn_l,g_nn_g)
+      allocate(A(nmax,nn));A=0.0_dp
+      !$omp do
+      DO nee=1,Nop
+         do iyz=1,NKYZ
+            if(k_selec(iyz))then
+               imyz=ind_mk(iyz)
+               do xx=1,ncx_d
+               !!!! A=G<P  !!!
+                  call zgemm('n','n',nmax,nn,nmax,alpha,g_lesser(1:nmax,1:nmax,xx,imyz,nee),nmax,&
+                       P_Nn(1:nmax,1:nn,imyz),nmax,beta,A(1:nmax,1:nn),nmax)
+               !!!! G<_nn=P'G<P  !!!
+                  call zgemm('c','n',nn,nn,nmax,alpha,P_Nn(1:nmax,1:nn,imyz),nmax,&
+                       A(1:nmax,1:nn),nmax,beta,g_nn_l(1:nn,1:nn,xx,imyz,nee),nn)
+               !!!! Same with G> !!!
+                  call zgemm('n','n',nmax,nn,nmax,alpha,g_greater(1:nmax,1:nmax,xx,imyz,nee),nmax,&
+                       P_Nn(1:nmax,1:nn,imyz),nmax,beta,A(1:nmax,1:nn),nmax)
+                  call zgemm('c','n',nn,nn,nmax,alpha,P_Nn(1:nmax,1:nn,imyz),nmax,&
+                       A(1:nmax,1:nn),nmax,beta,g_nn_g(1:nn,1:nn,xx,imyz,nee),nn)
+               end do
+            endif
+         end do
+      END DO
+      !$omp end do
+      deallocate(A)
+      !$omp end parallel
+      
+
+     !$omp parallel default(none) &
+     !$omp private(i,j,ii,ix,imyz,iyz,jmyz,jyz,is,nee,xx,vec,A,Ann,A_Nn,B,C,D,U_nn,&
+     !$omp n_bose_g,n_bose_so,Sig_nn_l,Sig_nn_g) &
+     !$omp shared(Nop,nmax,nqx,nkyz,nnkyz,nn,nni,nnf,ncx_d,ncy,ncz,nm,nmk,Nop_g_x,Nop_so,ind_mk,&
+     !$omp sigma_lesser_ph,sigma_greater_ph,P_Nn,g_nn_l,g_nn_g,Dop_g_x,Dop_so,Dac_x,Eop,temp,&
+     !$omp k_selec,el_ph_mtrx,k_vec,kq_vec,imat)
+      allocate(A(nmax,nmax), Ann(nn,nn), A_Nn(nmax,nn))
+      allocate(U_nn(nn,nn), B(nn,nn), C(nn,nn), D(nn,nn))
+      allocate(Sig_nn_l(nn,nn,ncx_d,nmk), Sig_nn_g(nn,nn,ncx_d,nmk))
+      A=0.0_dp; Ann=0.0_dp; A_Nn=0.0_dp; B=0.0_dp; C=0.0_dp; D=0.0_dp; U_nn=0.0_dp
+      !$omp do
+      DO nee=1,Nop
+         Sig_nn_l=0.0_dp; Sig_nn_g=0.0_dp
+
+         do jyz = 1,NKYZ   ! index of k_yz
+            if(k_selec(jyz))then
+               jmyz = ind_mk(jyz)
+               do ii = 1,NNKYZ ! this is the idex of q_yz
+                 ! vec(:)=k_vec(:,jyz) - kq_vec(:,ii)
+                 ! iyz = 0 ! 
+                 ! if( abs(vec(2)) <= k_vec(2,NKYZ)+1.0d-3 .or. abs(vec(2)) >= 1.0_dp-k_vec(2,NKYZ)-1.0d-3 ) &
+                 !    iyz = ind_kyz( vec(2:3) ) ! index of k_yz' = k_yz - q_yz
+                 ! if( iyz > 0 )then
+                 ! if( k_selec(iyz) )then
+                 !    imyz = ind_mk(iyz)
+                 !    is = ii !!ind_kyz( kq_vec(2:3,ii) )
+
+                 vec(:)=k_vec(:,jyz) - kq_vec(:,ii); iyz  = ind_kyz( vec(2:3) ) !   ! this is the idex of k_yz' = k_yz - q_yz
+                 imyz = ind_mk(iyz)
+                 if( k_selec(iyz)  )then 
+                    is = ind_kyz( kq_vec(2:3,ii) ) 
+                  
+                     do xx=1,ncx_d
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!! acoustic + optical phonons !!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+                        n_bose_g=1.0_dp/(EXP((Nop_g_x(xx)*Eop)/(BOLTZ*TEMP)) - 1.0_dp)
+                              C(1:nn,1:nn)=0.0_dp
+                              D(1:nn,1:nn)=0.0_dp
+                        IF(nee.le.Nop_g_x(xx))THEN
+                           IF(nee.le.Nop-Nop_g_x(xx))THEN
+                              ! E+Eop_g
+                              C(1:nn,1:nn)=&
+                                   Dop_g_x(xx)*g_nn_l(1:nn,1:nn,xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                                   Dac_x(xx) * g_nn_l(1:nn,1:nn,xx,imyz,nee)
+                              D(1:nn,1:nn)=&
+                                   Dop_g_x(xx)*g_nn_g(1:nn,1:nn,xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g ) +&
+                                   Dac_x(xx) * g_nn_g(1:nn,1:nn,xx,imyz,nee)
+                           END IF
+                        ELSE
+                           IF(nee.le.Nop-Nop_g_x(xx))THEN
+                              ! E+Eop_g and E-Eop_g
+                              C(1:nn,1:nn)=&
+                                   Dop_g_x(xx)*g_nn_l(1:nn,1:nn,xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                                   Dop_g_x(xx)*g_nn_l(1:nn,1:nn,xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g )  +&
+                                   Dac_x(xx) * g_nn_l(1:nn,1:nn,xx,imyz,nee)
+                              D(1:nn,1:nn)=&
+                                   Dop_g_x(xx)*g_nn_g(1:nn,1:nn,xx,imyz,nee+Nop_g_x(xx))* ( n_bose_g ) + &
+                                   Dop_g_x(xx)*g_nn_g(1:nn,1:nn,xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                                   Dac_x(xx) * g_nn_g(1:nn,1:nn,xx,imyz,nee)
+                           ELSE
+                              ! E-Eop_g
+                              C(1:nn,1:nn)=&
+                                   Dop_g_x(xx)*g_nn_l(1:nn,1:nn,xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g ) +&
+                                   Dac_x(xx) * g_nn_l(1:nn,1:nn,xx,imyz,nee)
+                              D(1:nn,1:nn)=&
+                                   Dop_g_x(xx)*g_nn_g(1:nn,1:nn,xx,imyz,nee-Nop_g_x(xx))* ( n_bose_g + 1.0_dp ) +&
+                                   Dac_x(xx) * g_nn_g(1:nn,1:nn,xx,imyz,nee)
+                           END IF
+                        END IF
+
+                        do ix=1,nqx
+                           Ann=0.0_dp
+
+                           U_nn(1:nn,1:nn)=el_ph_mtrx(jyz,ix,is,imat(xx))%M(nni:nnf,nni:nnf,1)
+                           call zgemm('n','n',nn,nn,nn,alpha,U_nn(1:nn,1:nn),nn,&
+                                C(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn)
+                           call zgemm('n','c',nn,nn,nn,alpha,B(1:nn,1:nn),nn,&
+                                U_nn(1:nn,1:nn),nn,alpha,Ann(1:nn,1:nn),nn)
+                           Sig_nn_l(1:nn,1:nn,xx,jmyz) = Sig_nn_l(1:nn,1:nn,xx,jmyz)+&
+                                1.0_dp/dble(NQX*NCY*NCZ)*Ann(1:nn,1:nn)
+                           Ann=0.0_dp
+                           call zgemm('n','n',nn,nn,nn,alpha,U_nn(1:nn,1:nn),nn,&
+                                D(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn)
+                           call zgemm('n','c',nn,nn,nn,alpha,B(1:nn,1:nn),nn,&
+                                U_nn(1:nn,1:nn),nn,alpha,Ann(1:nn,1:nn),nn)
+                           Sig_nn_g(1:nn,1:nn,xx,jmyz) = Sig_nn_g(1:nn,1:nn,xx,jmyz)+&
+                                1.0_dp/dble(NQX*NCY*NCZ)*Ann(1:nn,1:nn)
+                        end do
+
+                        if(Dop_so > 0.0_dp)then
+                           n_bose_so=1.0_dp/(EXP((Nop_so*Eop)/(BOLTZ*TEMP)) - 1.0_dp)
+                                 C(1:nn,1:nn) = 0.0_dp
+                                 D(1:nn,1:nn) = 0.0_dp
+                           IF(nee <= (Nop_so+1))THEN
+                              IF(nee <= Nop-(Nop_so+1))THEN
+                                 ! E+Eop
+                                 C(1:nn,1:nn) = (Dop_so) * g_nn_l(1:nn,1:nn,xx,imyz,nee+Nop_so)*( n_bose_so + 1.0_dp )
+                                 D(1:nn,1:nn) = (Dop_so) * g_nn_g(1:nn,1:nn,xx,imyz,nee+Nop_so)*( n_bose_so )
+                              END IF
+                           ELSE
+                              IF(nee <= Nop-(Nop_so+1))THEN
+                                 ! E+Eop and E-Eop
+                                 C(1:nn,1:nn) = (Dop_so) * g_nn_l(1:nn,1:nn,xx,imyz,nee+Nop_so)*( n_bose_so + 1.0_dp ) + &
+                                                (Dop_so) * g_nn_l(1:nn,1:nn,xx,imyz,nee-Nop_so)*( n_bose_so )
+                                 D(1:nn,1:nn) = (Dop_so) * g_nn_g(1:nn,1:nn,xx,imyz,nee+Nop_so)*( n_bose_so ) + &
+                                                (Dop_so) * g_nn_g(1:nn,1:nn,xx,imyz,nee-Nop_so)*( n_bose_so + 1.0_dp )
+                              ELSE
+                                 ! E-Eop
+                                 C(1:nn,1:nn) = (Dop_so) * g_nn_l(1:nn,1:nn,xx,imyz,nee-Nop_so)*( n_bose_so )
+                                 D(1:nn,1:nn) = (Dop_so) * g_nn_g(1:nn,1:nn,xx,imyz,nee-Nop_so)*( n_bose_so + 1.0_dp )
+                              END IF
+                           END IF
+
+                           do ix=1,nqx
+                              Ann=0.0_dp
+
+                              U_nn(1:nn,1:nn)=el_ph_mtrx(jyz,ix,is,imat(xx))%M(nni:nnf,nni:nnf,2)
+                              call zgemm('n','n',nn,nn,nn,alpha,U_nn(1:nn,1:nn),nn,&
+                                   C(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn)
+                              call zgemm('n','c',nn,nn,nn,alpha,B(1:nn,1:nn),nn,&
+                                   U_nn(1:nn,1:nn),nn,alpha,Ann(1:nn,1:nn),nn)
+                              Sig_nn_l(1:nn,1:nn,xx,jmyz) = Sig_nn_l(1:nn,1:nn,xx,jmyz)+&
+                                   1.0_dp/dble(NQX*NCY*NCZ)*Ann(1:nn,1:nn)
+                              Ann=0.0_dp
+                              call zgemm('n','n',nn,nn,nn,alpha,U_nn(1:nn,1:nn),nn,&
+                                   D(1:nn,1:nn),nn,beta,B(1:nn,1:nn),nn)
+                              call zgemm('n','c',nn,nn,nn,alpha,B(1:nn,1:nn),nn,&
+                                   U_nn(1:nn,1:nn),nn,alpha,Ann(1:nn,1:nn),nn)
+                              Sig_nn_g(1:nn,1:nn,xx,jmyz) = Sig_nn_g(1:nn,1:nn,xx,jmyz)+&
+                                   1.0_dp/dble(NQX*NCY*NCZ)*Ann(1:nn,1:nn)
+                           end do
+                        end if
+                     end do !end xx
+                  end if !end k_selec
+              ! end if ! iyz > 0
+               end do !end ii
+            end if
+         end do  !end jyz
+
+         !!! back to the full space
+         do jyz = 1,NKYZ
+            if(k_selec(jyz))then
+               jmyz = ind_mk(jyz)
+               do xx=1,ncx_d
+                  call zgemm('n','n',nm(xx),nn,nn,alpha,P_Nn(1:nm(xx),1:nn,jmyz),nm(xx),&
+                       Sig_nn_l(1:nn,1:nn,xx,jmyz),nn,beta,A_Nn(1:nm(xx),1:nn),nm(xx))
+                  call zgemm('n','c',nm(xx),nm(xx),nn,alpha,A_Nn(1:nm(xx),1:nn),nm(xx),&
+                       P_Nn(1:nm(xx),1:nn,jmyz),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
+                  sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)= A(1:nm(xx),1:nm(xx))
+
+                  call zgemm('n','n',nm(xx),nn,nn,alpha,P_Nn(1:nm(xx),1:nn,jmyz),nm(xx),&
+                       Sig_nn_g(1:nn,1:nn,xx,jmyz),nn,beta,A_Nn(1:nm(xx),1:nn),nm(xx))
+                  call zgemm('n','c',nm(xx),nm(xx),nn,alpha,A_Nn(1:nm(xx),1:nn),nm(xx),&
+                       P_Nn(1:nm(xx),1:nn,jmyz),nm(xx),beta,A(1:nm(xx),1:nm(xx)),nm(xx))
+                  sigma_greater_ph(1:nm(xx),1:nm(xx),xx,jmyz,nee)= A(1:nm(xx),1:nm(xx))
+               end do !end xx
+            end if
+         end do !end jyz
+
+      end DO  !end nee
+      !$omp end do
+      DEALLOCATE(A,Ann,A_Nn,U_nn,B,C,D,Sig_nn_l,Sig_nn_g)
+      !$omp end parallel
+
+      deallocate(g_nn_l,g_nn_g)
+
+     else  ! start computing sigma without projection
+
   !$omp parallel default(none)  private(i,j,ii,ix,imyz,iyz,jmyz,jyz,is,nee,xx,vec,A,B,C,D,U) &
   !$omp shared(uni_phonons,Nop,nmax,nqx,nkyz,nnkyz,nkx,nkx0,fi_bnd,in_bnd,nn,ncx_d,ncy,ncz,nm,Nop_g_x,Nop_so, ind_mk,&
   !$omp sigma_lesser_ph,sigma_greater_ph,sigma_lesser_ph_prev,sigma_greater_ph_prev,&
@@ -851,51 +1094,52 @@ end if
   DEALLOCATE(A,B,C,D,U)
   !$omp end parallel
 
-end if
+end if  !end if proj
+end if  !end if not dfpt
 
 t2=SECNDS(t1)
 WRITE(*,*)'TIME SPENT TO COMPUTE SIGMA_LESSER_PH (s)',t2
 !!! DEBUGGING FILES
-!!$do nee=1,Nop
-!!$   EN=emin+emin_local+dble(nee-1)*Eop
-!!$   DO xx=1,Ncx_d
-!!$      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,1,nee)))
-!!$      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(1:nm(xx),1:nm(xx),xx,1,nee)))
-!!$      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (1:nm(xx),1:nm(xx),xx,1,nee) - g_lesser(1:nm(xx),1:nm(xx),xx,1,nee) ))
-!!$      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (1:nm(xx),1:nm(xx),xx,1,nee)))
-!!$      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (1:nm(xx),1:nm(xx),xx,3,nee)))
-!!$      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (1:nm(xx),1:nm(xx),xx,1,nee)))
-!!$   end do
-!!$   DO xx=1,Ncx_d-1
-!!$      write(4600+scba_iter,*)xx,En, cur(ee,nee,xx,1)
-!!$   end DO
-!!$   write(4100+scba_iter,*)
-!!$   write(4200+scba_iter,*)
-!!$   write(4300+scba_iter,*)
-!!$   write(4400+scba_iter,*)
-!!$   !write(4500+scba_iter,*)
-!!$   write(4600+scba_iter,*)
-!!$end do
-!!$close(4100+scba_iter)
-!!$close(4200+scba_iter)
-!!$close(4300+scba_iter)
-!!$close(4400+scba_iter)
-!!$!close(4500+scba_iter)
-!!$close(4600+scba_iter)
-!!$
-!!$do xx=1,ncx_d-1
-!!$   ttr=0.0_dp
-!!$   do iyz=1,NKYZ
-!!$      if(k_selec(iyz))then
-!!$         imyz = ind_mk(iyz)
-!!$         do nee=1,Nop
-!!$            ttr=ttr+degeneracy(imyz)*w(ee)*cur(ee,nee,xx,imyz)
-!!$         end do
-!!$      end if
-!!$   end do
-!!$   write(4800+scba_iter,*)(xx-1),ttr/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
-!!$end do
-!!$close(4800+scba_iter)
+do nee=1,Nop
+   EN=emin+emin_local+dble(nee-1)*Eop
+   DO xx=1,Ncx_d
+      write(4100+scba_iter,*)xx,En, traccia(aimag(sigma_lesser_ph(1:nm(xx),1:nm(xx),xx,1,nee)))
+      write(4200+scba_iter,*)xx,En,-traccia(aimag(sigma_greater_ph(1:nm(xx),1:nm(xx),xx,1,nee)))
+      write(4300+scba_iter,*)xx,En,-0.5*traccia(aimag(g_greater (1:nm(xx),1:nm(xx),xx,1,nee) - g_lesser(1:nm(xx),1:nm(xx),xx,1,nee) ))
+      write(4400+scba_iter,*)xx,En, traccia(aimag(g_lesser (1:nm(xx),1:nm(xx),xx,1,nee)))
+      !write(5400+scba_iter,*)xx,En, traccia(aimag(g_lesser (1:nm(xx),1:nm(xx),xx,3,nee)))
+      !write(4500+scba_iter,*)xx,En,-traccia(aimag(g_greater (1:nm(xx),1:nm(xx),xx,1,nee)))
+   end do
+   DO xx=1,Ncx_d-1
+      write(4600+scba_iter,*)xx,En, cur(ee,nee,xx,1)
+   end DO
+   write(4100+scba_iter,*)
+   write(4200+scba_iter,*)
+   write(4300+scba_iter,*)
+   write(4400+scba_iter,*)
+   !write(4500+scba_iter,*)
+   write(4600+scba_iter,*)
+end do
+close(4100+scba_iter)
+close(4200+scba_iter)
+close(4300+scba_iter)
+close(4400+scba_iter)
+!close(4500+scba_iter)
+close(4600+scba_iter)
+
+do xx=1,ncx_d-1
+   ttr=0.0_dp
+   do iyz=1,NKYZ
+      if(k_selec(iyz))then
+         imyz = ind_mk(iyz)
+         do nee=1,Nop
+            ttr=ttr+degeneracy(imyz)*w(ee)*cur(ee,nee,xx,imyz)
+         end do
+      end if
+   end do
+   write(4800+scba_iter,*)(xx-1),ttr/dble(NCY*NCZ)/(hbar*2.0_dp*pi)*ELCH**2
+end do
+close(4800+scba_iter)
 !!!! END OF DEBUGGING FILES
      
 !!!  omega=1.0_dp-scba_alpha
@@ -1761,7 +2005,8 @@ if(ff == 0)then
            exit
         end if
      end do
-  end do
+  end do  
+
   !
 !!$  if( s==1 ) then
 !!$     write(*,*)'using reduced eta for E =',E
@@ -1889,11 +2134,12 @@ if(ff == 0)then
      call zgemm('n','c',nm(l),nm(l+1),nm(l),alpha,ldos(1:nm(l),1:nm(l),l),nm(l),H10(1:nm(l+1),1:nm(l)),nm(l+1),beta,B(1:nm(l),1:nm(l+1)),nm(l)) 
      call zgemm('n','n',nm(l),nm(l+1),nm(l+1),alpha,B(1:nm(l),1:nm(l+1)),nm(l),G00(1:nm(l+1),1:nm(l+1)),nm(l+1),beta,GN0(1:nm(l),1:nm(l+1)),nm(l))      !!! G_i,i+1
 
+
+     
      call zgemm('n','n',nm(l),nm(l),nm(l+1),alpha,GN0(1:nm(l),1:nm(l+1)),nm(l),H10(1:nm(l+1),1:nm(l)),nm(l+1),beta,B(1:nm(l),1:nm(l)),nm(l))
      call zgemm('n','n',nm(l),nm(l),nm(l),alpha,B(1:nm(l),1:nm(l)),nm(l),ldos(1:nm(l),1:nm(l),l),nm(l),beta,C(1:nm(l),1:nm(l)),nm(l))
      
      G00(1:nm(l),1:nm(l)) = ldos(1:nm(l),1:nm(l),l) + C(1:nm(l),1:nm(l))                                       !!! G_i,i
-
 !-------------------------
      
      call zgemm('n','c',nm(l),nm(l+1),nm(l),alpha,ldos(1:nm(l),1:nm(l),l),nm(l),H10(1:nm(l+1),1:nm(l)),nm(l+1),beta,A(1:nm(l),1:nm(l+1)),nm(l))  
@@ -1936,7 +2182,7 @@ if(ff == 0)then
      ndens(1:nm(l),1:nm(l),l) = Gn (1:nm(l),1:nm(l))
      pdens(1:nm(l),1:nm(l),l) = Gp (1:nm(l),1:nm(l))
      ldos(1:nm(l),1:nm(l),l)  = G00(1:nm(l),1:nm(l))
-
+    
      C(1:nm(l),1:nm(l))=( pdens(1:nm(l),1:nm(l),l) - ndens(1:nm(l),1:nm(l),l) &
           - ldos(1:nm(l),1:nm(l),l) + transpose(dconjg(ldos(1:nm(l),1:nm(l),l))) )
      if( abs(traccia(dimag(C(1:nm(l),1:nm(l))))) > seuil )then
@@ -1944,7 +2190,7 @@ if(ff == 0)then
      end if
      
   end do
-    
+
   l=1
   zeta=(E-mul)/(BOLTZ*TEMP)
   A(1:nm(l),1:nm(l))=-(sigmal(1:nm(l),1:nm(l))-transpose(dconjg(sigmal(1:nm(l),1:nm(l)))))*ferm(zeta)
@@ -1953,7 +2199,7 @@ if(ff == 0)then
   call zgemm('n','n',nm(l),nm(l),nm(l),alpha,A(1:nm(l),1:nm(l)),nm(l),Gn(1:nm(l),1:nm(l)),nm(l),beta,C(1:nm(l),1:nm(l)),nm(l))
 
   tre=-traccia(dble(B(1:nm(l),1:nm(l))-C(1:nm(l),1:nm(l))))
-  
+
   if ( ff /= 0 ) then
      !!write(*,*)'ignoring E =',E
      tr=0.0_dp

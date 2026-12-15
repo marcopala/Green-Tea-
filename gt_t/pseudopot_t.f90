@@ -416,7 +416,6 @@ end if
    call ZGEMM('c','n',NM,NM,nrx*ngt*npol,alpha,A,nrx*ngt*npol,A,nrx*ngt*npol,beta,C,NM)
    Si(imyz,im)%H=(C+transpose(dconjg(C)))/2.0_dp
 
-
 !do i=1,NM
 !   do j=1,NM
 !      write(700+iyz,*)i,j,abs(C(i,j))
