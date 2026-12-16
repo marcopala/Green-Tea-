@@ -331,12 +331,11 @@ do im=1,num_mat
       !
    !end if
    
- !  do j=1,nm
- !     print*,indt(j),j,kx_vec(iyz,im)%n(j),ind_bnd(iyz,im)%i(j)
- !  end do
+   do j=1,nm
+      print*,indt(j),j,kx_vec(iyz,im)%n(j),ind_bnd(iyz,im)%i(j)
+   end do
  !  print*,1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx
-   
-   !stop
+  ! stop
    allocate(psipsi(imyz,im)%H(NM_mat(im),NM_mat(im)))
    do i=1,nm
       do j=1,nm

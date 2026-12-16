@@ -1205,9 +1205,8 @@ do iyz=1,NKYZ !loop over kyz
    !$omp private(nee,xx,i,j,ix,iy,iz,EN,tr,tre,g_lesser_diag_local,g_greater_diag_local,g_r_diag_local,A,B,C,T,X,pt) &
    !$omp shared(scba_iter,ee,imyz,Nop,ncx_d,nkyz,nmax,nm,nrz,nsolv,imat,emin,emin_local,Eop,mus,mud,Hi_loc,&
    !$omp sigma_lesser_ph_prev,sigma_greater_ph_prev,subband, &
-   !$omp cur,ldos,ndos,pdos,zdos,chtype,neutr,degeneracy,w,temp,con,cone,conb,trans,dosn_loc,dosp_loc, psipsi,  &
-   !$omp flag,phonons,R_in,R_out, Jdensz)
-
+   !$omp cur,ldos,ndos,pdos,zdos,chtype,neutr,degeneracy,w,temp,con,cone,conb,trans, psipsi, flag,phonons,R_in,R_out) &
+   !$omp reduction(+:dosn_loc, dosp_loc)
   ALLOCATE(g_lesser_diag_local(1:NMAX,1:NMAX,1:Ncx_d)); g_lesser_diag_local=0.0_dp
   ALLOCATE(g_greater_diag_local(1:NMAX,1:NMAX,1:Ncx_d)); g_greater_diag_local=0.0_dp
   ALLOCATE(g_r_diag_local(1:NMAX,1:NMAX,1:Ncx_d)); g_r_diag_local=0.0_dp
@@ -1252,16 +1251,6 @@ do iyz=1,NKYZ !loop over kyz
         C=g_lesser_diag_local(1:NM(xx),1:NM(xx),xx)
         ndos(ee,nee,xx,imyz)= sum(dimag(C*B)) !!traccia(dimag(C))
         
-!!$        if ( Jz ) then
-!!$           do iz=1,nrz
-!!$              do i=1,nm(xx)
-!!$                 do j=1,nm(xx)
-!!$                    Jdensz(iz,xx,imyz) = Jdensz(iz,xx,imyz) + &
-!!$                         degeneracy(iyz)*w(ee)* dble( C(i,j) * dzpsipsi(iyz,imat(xx))%H(iz,i+(j-1)*NM(xx)) )
-!!$                 end do
-!!$              end do
-!!$           end do
-!!$        end if
      
         zdos(ee,nee,xx,imyz)= 2.0_dp*ldos(ee,nee,xx,imyz) - pdos(ee,nee,xx,imyz) - ndos(ee,nee,xx,imyz)        
         deallocate(C,B)

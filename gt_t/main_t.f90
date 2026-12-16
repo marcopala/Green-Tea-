@@ -219,7 +219,7 @@ DO gg=0, NUMVG
 
 t1=SECNDS(0.0)
 
-DO WHILE ((transport_error.ge.ERROR_OUTER).and.(transport_iter.le.MAXITER))
+DO WHILE ((transport_error.ge.ERROR_OUTER).and.(transport_iter.lt.MAXITER))
   transport_iter=transport_iter+1
   write(*,*)'ITERATION n.', transport_iter
 
