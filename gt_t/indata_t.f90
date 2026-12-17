@@ -187,7 +187,7 @@ MODULE indata
   REAL(DP) :: SCBA_alpha
   REAL(DP) :: SCBA_tolerance
   INTEGER  :: SCBA_max_iter
-  INTEGER  :: in_bnd, fi_bnd
+  INTEGER  :: in_bnd, fi_bnd, np_in, np_fi
   
   REAL(DP) :: VGMIN
   REAL(DP) :: VGMAX
@@ -288,7 +288,7 @@ MODULE indata
        &  Nomp,                                &
        &  Nomp_PP
   NAMELIST /indata_energy/                     &
-       &  dfpt, in_bnd, fi_bnd,                &
+       &  dfpt, in_bnd, fi_bnd,np_in,np_fi,                &
        &  uni_phonons, proj,                        &
        &  Eop,                                 &
        &  Nop_g,                               &
@@ -592,6 +592,7 @@ CONTAINS
        write(*,*)j,nm_mat(j),nband_val(j),off_set(j)
     end do
     fi_bnd=nm_mat(1);in_bnd=1
+    
     READ(*,NML=indata_cell)
 
     write(*,*)  'ac1 =',ac1
@@ -657,7 +658,7 @@ CONTAINS
        write(*,*)'PHONONS OFF, balistic simulation'
     end if
 
-    if(phonons) allocate(el_ph_mtrx(NKyz,Nqx,NKyz,num_mat))
+    if(phonons) allocate(el_ph_mtrx(NKyz,Nqx,NNKyz,num_mat))
     
 !    if(phonons)then
        allocate(kx_vec(NKyz,num_mat))

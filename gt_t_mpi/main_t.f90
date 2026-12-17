@@ -1,0 +1,459 @@
+!
+! Copyright or © or Copr. Marco Pala (December 27, 2026)
+! DPIA, University of Udine, Italy
+! e-mail: marco.pala@uniud.it
+!
+! This software is a computer program whose purpose is
+! to perform self-consistent simulations of nanosystems with
+! the non-equilibrium Green's function method.
+!
+! This file is distributed under the terms of the GNU General Public License.
+! See the file 'License' in https://www.gnu.org/licenses/gpl-3.0.txt
+!
+! The fact that you are presently reading this means that you have had
+! knowledge of the license and that you accept its terms.
+!
+program main
+
+
+use parallel_t, only: gt_init, gt_finalize, gt_root, gt_threads, gt_bcast, gt_abort
+use omp_lib, only: omp_set_num_threads
+use static
+use pseudopot_so_gen
+use indata
+
+use poisson
+use negf
+
+implicit none 
+
+INTEGER               :: gg, ss, bb, ii, jj, i,j,l, transport_iter, MAXITER
+REAL(DP)              :: vg, bz, transport_error!, car, carp
+LOGICAL               :: init, sweepbz
+
+REAL(DP), ALLOCATABLE :: POT_3D(:)
+REAL(DP), ALLOCATABLE :: EC_3D(:)
+REAL(DP), ALLOCATABLE :: EV_3D(:)
+REAL(DP), ALLOCATABLE :: POT(:)
+REAL(DP), ALLOCATABLE :: outer_pot3D_old(:)
+REAL(DP), ALLOCATABLE :: pot3D(:,:,:)
+REAL(DP), ALLOCATABLE :: plotpot(:,:,:)
+REAL(DP), ALLOCATABLE :: rho_3D_n(:)
+REAL(DP), ALLOCATABLE :: rho_3D_p(:)
+REAL(DP), ALLOCATABLE :: rho_n(:,:,:)
+REAL(DP), ALLOCATABLE :: rho_p(:,:,:)
+REAL(DP), ALLOCATABLE :: drho_3D_n(:)
+REAL(DP), ALLOCATABLE :: drho_3D_p(:)
+REAL(DP), ALLOCATABLE :: Fn(:)
+REAL(DP), ALLOCATABLE :: Fp(:)
+REAL(DP), ALLOCATABLE :: Hz(:) ! vertical magnetic field
+REAL(DP)              :: conductance, conductanceb, ISDcurrent, IDScurrent, IDScurrentb
+
+real(dp) :: transport_sync(1)
+real(4) :: t1,t2
+
+call gt_init()
+gg=0
+
+conductance=0.0d0
+conductanceb=0.0d0
+IDScurrent=0.0d0
+ISDcurrent=0.0d0
+IDScurrentb=0.0d0
+
+call indata_readinput()
+! MPI: Nomp and Nomp_PP remain input limits, OMP_NUM_THREADS caps both.
+Nomp=max(1,min(Nomp,gt_threads))
+if(Nomp_PP<=0) Nomp_PP=Nomp
+Nomp_PP=max(1,min(Nomp_PP,gt_threads))
+call omp_set_num_threads(Nomp_PP)
+if(phonons.and.(dfpt.or..not.proj)) call gt_abort('v0.2 requires dfpt=F and proj=T for phonons')
+write(*,*) 'MPI effective Nomp, Nomp_PP:',Nomp,Nomp_PP
+
+call indata_grid()
+
+call indata_structure_init()
+call indata_build_doping(dop_vec,coul,source_dop_val,drain_dop_val,channel_dop_val,&
+     NUMN_3D,LWORK_3D) 
+
+call read_QE_output()
+!stop
+
+
+IF (VGMIN.eq.VGMAX) THEN
+   NUMVG=0
+ELSE
+   NUMVG=ceiling((VGMAX-VGMIN)/DELTAVG)  
+END IF 
+IF (VDMIN.eq.VDMAX) THEN
+   NUMVD=0
+ELSE
+   NUMVD=ceiling((VDMAX-VDMIN)/DELTAVD)  
+END IF
+!!IF (BZMIN.eq.BZMAX) THEN
+!!   NUMBZ=0
+!!ELSE
+!!   NUMBZ=ceiling((BZMAX-BZMIN)/DELTABZ)  
+!!END IF
+
+
+if(gt_root)then ! MPI: rank 0 owns all shared output files
+!DO bb=0, NUMBZ
+  DO ss=0, NUMVD
+     open(23,file=TRIM(outdir)//'bal_current_vg_'//TRIM(STRINGA(ss))//'.dat',status='replace')
+     close(23)
+  END DO
+  DO gg=0, NUMVG
+     open(23,file=TRIM(outdir)//'bal_current_vd_'//TRIM(STRINGA(gg))//'.dat',status='replace')
+     close(23)
+  END DO
+!END DO
+
+  
+if(phonons)then
+!DO bb=0, NUMBZ
+   DO ss=0, NUMVD
+      open(23,file=TRIM(outdir)//'scat_current_vg_'//TRIM(STRINGA(ss))//'.dat',status='replace')
+      close(23)
+   END DO
+   DO gg=0, NUMVG
+      open(23,file=TRIM(outdir)//'scat_current_vd_'//TRIM(STRINGA(gg))//'.dat',status='replace')
+      close(23)
+   END DO
+!END DO
+end if
+
+open(23, file = TRIM(outdir)//'convergence_LOG.dat',status='replace')
+close(23)
+endif
+
+
+   ALLOCATE(POT_3D(0:LWORK_3D-1))
+   ALLOCATE(outer_pot3D_old(0:LWORK_3D-1))
+   ALLOCATE(EC_3D(0:LWORK_3D-1))
+   ALLOCATE(EV_3D(0:LWORK_3D-1))
+   ALLOCATE(pot3D(1:NTOT_X,1:NTOT_Y,1:NTOT_Z))
+   ALLOCATE(plotpot(1:NTOT_X,1:NTOT_Y,1:NTOT_Z))
+   ALLOCATE(rho_3D_n(0:LWORK_3D-1))
+   ALLOCATE(rho_3D_p(0:LWORK_3D-1))
+   ALLOCATE(rho_n(1:NTOT_X,1:NTOT_Y,1:NTOT_Z))
+   ALLOCATE(rho_p(1:NTOT_X,1:NTOT_Y,1:NTOT_Z))
+   ALLOCATE(drho_3D_n(0:LWORK_3D-1))
+   ALLOCATE(drho_3D_p(0:LWORK_3D-1))
+   ALLOCATE(Fn(0:LWORK_3D-1))
+   ALLOCATE(Fp(0:LWORK_3D-1))
+   ALLOCATE(Hz(1:NTOT_X))
+
+   Fn=3.0d0
+   Fp=-3.0d0
+   Hz=0.0d0
+   rho_n=0.0d0
+   rho_p=0.0d0
+   mus=0.0d0
+   mud=0.0d0
+   bz=0.0d0
+
+   outer_pot3D_old=0.0d0
+   EC_3D=0.0d0
+   EV_3D=0.0d0
+   rho_3D_n=0.0d0
+   rho_n=0.0d0
+   rho_3D_p=0.0d0
+   rho_p=0.0d0
+
+!  write(*,*)'potelectr=',potelectr
+
+DO gg=0, NUMVG
+   DO ss=0, NUMVD
+      sweepbz=.TRUE.
+      DO bb=0, NUMBZ
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!Stimulus definition!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+         mus=0.0d0
+         mud=-(VDMIN+(1.0d0*ss)*DELTAVD)
+         vg=VGMIN+(1.0d0*gg)*DELTAVG
+         !!!bz=BZMIN+(1.0d0*bb)*DELTABZ
+         potelectr=vg
+         potelectr11=-mus
+         potelectr12=-mud
+        
+
+         DO ii=1, NTOT_X
+            if( ii <= NTOT_X ) Hz(ii) = bz - bz*(ii-NTOT_X+drain_len)/dble(drain_len) ! drain
+            if(ii<=source_len+gate_len+2*spacer) Hz(ii) = bz ! channel
+            if(ii<=source_len) Hz(ii) = bz*(ii-1)/dble(source_len) ! source
+         END DO
+
+         if( bz /= 0.0_dp )then
+            !!!write(*,*)'BE CAREFUL: the magnetic field is oriented along the z-axis and works only for non-periodic systems!'
+            write(*,*) 'MAGNETIC FIELD NOT YET implemented', bz
+            call gt_abort('main: original STOP condition')
+         end if
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  write(*,*)'///////////////////////////////////////////////////////////////////////'
+  write(*,*)'//VG=',vg,'VD=',-mud,'BZ=',bz,'//'
+  write(*,*)'///////////////////////////////////////////////////////////////////////'
+
+if(gt_root)then
+  open(23, file = TRIM(outdir)//'convergence_LOG.dat',status='old',position='append')
+  write(23,*) ':::::::::::::::::::::Bias definition::::::::::::::::::::::::'
+  write(23,*) '::VG=',vg,'VD=',-mud,'BZ=',bz,'::'
+  write(23,*) '::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::'
+  close(23)
+endif
+
+
+  transport_error=1.0d0
+  transport_iter=0
+  init=.TRUE.
+  maxiter=max_iter_outer
+
+if(gt_root)then
+  IF(sweepbz)THEN
+     if(ss.eq.0 .and. gg.eq.0 .and. bb.eq.0)then
+        write(*,*)'////////////////////////////////////////////////////////////////'
+        if(.not. in_pot)then
+           write(*,*)'insol',in_sol     
+           write(*,*)'Poisson init guess'
+           call pot_init(POT_3D,whichkind_3D,map_3D,ntot_x,ntot_y,ntot_z,lwork_3D)
+           write(*,*)'POT INIT DONE',mus,mud
+        else
+           open(10,file='Init_Potential.dat',status='old',action='read')
+           do ii=0,LWORK_3D-1
+              read(10,*)POT_3D(ii)
+           end do
+           close(10)
+        end if
+     end if
+  END IF
+endif
+
+
+t1=SECNDS(0.0)
+
+! MPI v0.2: fix off-by-one so MAX_ITER_OUTER=1 performs exactly one outer step.
+DO WHILE ((transport_error.ge.ERROR_OUTER).and.(transport_iter.lt.MAXITER))
+  transport_iter=transport_iter+1
+  write(*,*)'ITERATION n.', transport_iter
+
+if(gt_root)then
+  if(NO_SC)then
+     transport_error = 0.0_dp
+     write(*,*)'Self-consistent calculation is turned off'
+     
+     open(10,file='Last_Potential-vd'//TRIM(STRINGA(ss))//'-vg'//TRIM(STRINGA(gg))//'.dat',status='old',action='read')
+     do ii=0,LWORK_3D-1
+        read(10,*)POT_3D(ii)
+     end do
+     close(10)
+
+  end if
+endif
+  call gt_bcast(POT_3D,size(POT_3D,kind=8))
+     
+  EC_3D=0.0d0
+  EV_3D=0.0d0
+  rho_3D_n=0.0d0
+  rho_n=0.0d0
+  drho_3D_n=0.0d0
+  rho_3D_p=0.0d0
+  rho_p=0.0d0
+  drho_3D_p=0.0d0
+
+  allocate(pot(0:LWORK_3D-1))
+  POT=-POT_3D
+  CALL shift_potential(EC_3D,POT, 3.0d0,E_GAP,whichkind_3D,map_3D,list_3D_ord,&
+       whichkind_3D_ord,epsilon_3D,NTOT_X,NTOT_Y,NTOT_Z,NUMEL_3D,LWORK_3D)
+  POT=-POT_3D
+  CALL shift_potential(EV_3D,POT,-3.0d0,0.0d0,whichkind_3D,map_3D,list_3D_ord,&
+       whichkind_3D_ord,epsilon_3D,NTOT_X,NTOT_Y,NTOT_Z,NUMEL_3D,LWORK_3D)
+  !
+  POT=-POT_3D
+  CALL map_potential(POT3D,POT,whichkind_3D,map_3D,NTOT_X,NTOT_Y,NTOT_Z,LWORK_3D)
+  deallocate(pot)
+
+  write(*,*)
+  write(*,*)' negf starts'
+  call negf_mixed(POT3D,rho_n,rho_p,ISDcurrent,IDScurrent,IDScurrentb,ss,gg,transport_iter)
+  write(*,*)
+
+  !if(onlyT)then
+  !   write(*,*)
+  !   write(*,*)
+  !   write(*,*) ' Simulation ended. &
+  !        Only transmission and current in the flat-band configuration were computed. '
+  !   write(*,*)
+  !   write(*,*)
+  !   write(*,*) ' This is an open source software distributed under the CeCILL license.'
+  !   write(*,*) ' Please cite  '
+  !   write(*,*) ' M. G. Pala, P. Giannozzi, and D. Esseni, Phys. Rev. B 102, 045410 (2020)'
+  !   write(*,*) ' DOI: https://doi.org/10.1103/PhysRevB.102.045410'
+  !   write(*,*)
+  !   write(*,*)
+  !   stop
+  !end if
+
+  
+if(gt_root)then ! MPI: root alone consumes global density and solves Poisson
+  OPEN(UNIT=22,FILE='charge_y'//TRIM(STRINGA(transport_iter))//'.dat',STATUS='UNKNOWN')
+  OPEN(UNIT=23,FILE='charge_x'//TRIM(STRINGA(transport_iter))//'.dat',STATUS='UNKNOWN')
+  OPEN(UNIT=24,FILE='charge_z'//TRIM(STRINGA(transport_iter))//'.dat',STATUS='UNKNOWN')
+  DO ii=1, NTOT_X
+     DO jj=1, NTOT_Z
+        write(22,*)rho_n(ii,NTOT_Y/2,jj),rho_p(ii,NTOT_Y/2,jj)
+     END DO
+     write(22,*)
+  END DO
+  DO ii=1, NTOT_Y
+     DO jj=1, NTOT_Z
+        write(23,*)rho_n(NTOT_X/2,ii,jj),rho_p(NTOT_X/2,ii,jj)
+     END DO
+     write(23,*)
+  END DO
+  DO ii=1, NTOT_Y
+     DO jj=1, NTOT_X
+        write(24,*)rho_n(jj,ii,NTOT_Z/2),rho_p(jj,ii,NTOT_Z/2)
+     END DO
+     write(24,*)
+  END DO
+  CLOSE(22)
+  CLOSE(23)
+  CLOSE(24)
+
+
+  write(*,*)'////////////////////////////////////////////////////////'
+  write(*,*)'                        NEGF SOLVED                     '
+  write(*,*)'////////////////////////////////////////////////////////'
+if(.not. no_SC)then
+  write(*,*)'////////////////////////////////////////////////////////'
+  write(*,*)'                     SOLVING  POISSON                   '
+  write(*,*)'////////////////////////////////////////////////////////'
+
+  
+
+  CALL map_charge(rho_3D_n,rho_n,whichkind_3D,map_3D,NTOT_X,NTOT_Y,NTOT_Z,LWORK_3D) 
+  CALL map_charge(rho_3D_p,rho_p,whichkind_3D,map_3D,NTOT_X,NTOT_Y,NTOT_Z,LWORK_3D) 
+
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+  write(*,*)'IMREF CALCULATION...'
+  CALL poisson_imref_n(Fn, EC_3D, rho_3D_n, LWORK_3D)
+  CALL poisson_imref_p(Fp, EV_3D, rho_3D_p, LWORK_3D)
+  write(*,*)'...IMREF DONE'
+  
+  CALL poisson_nonlin_selfconsistent(POT_3D,EC_3D,EV_3D,rho_3D_n,drho_3D_n,Fn,rho_3D_p,drho_3D_p,Fp,dop_vec,coul,LWORK_3D,nnz_3D)
+  
+  write(*,*)'////////////////////////////////////////////////////////'
+  write(*,*)'                      POISSON SOLVED                    '
+  write(*,*)'////////////////////////////////////////////////////////'
+endif
+
+  transport_error=0.d0
+  DO ii=0,LWORK_3D-1
+     transport_error=transport_error+(POT_3D(ii)-outer_pot3D_old(ii))**2
+  END DO
+  transport_error=sqrt(transport_error/LWORK_3D)
+
+  write(*,*)'AlphaPot=',alphapot
+
+  POT_3D(:)=outer_pot3D_OLD(:) + alphapot*(POT_3D(:)-outer_pot3D_OLD(:))
+  outer_pot3D_OLD(:)=POT_3D(:)
+
+
+  write(*,*) 'Error of the self-consistent cycle = ',transport_error
+  open(23, file = TRIM(outdir)//'convergence_LOG.dat',status='old',position='append')
+  write(23,*) 'Iter=', transport_iter, 'Err=', transport_error
+  close(23)
+  
+
+open(10,file='Last_Potential-vd'//TRIM(STRINGA(ss))//'-vg'//TRIM(STRINGA(gg))//'.dat',status='replace')
+do ii=0,LWORK_3D-1
+   write(10,*)POT_3D(ii)
+end do
+close(10)
+endif ! gt_root
+  transport_sync(1)=transport_error
+  call gt_bcast(transport_sync,1_8)
+  transport_error=transport_sync(1)
+
+END DO
+
+t2=SECNDS(t1)
+write(*,*)t2,'SECs SPENT FOR THE BIAS POINT ','VG =',vg,'VD =',-mud
+
+IF(NUMBZ.gt.0)sweepbz=.FALSE.
+
+if(gt_root)then
+open(23, file = TRIM(outdir)//'convergence_LOG.dat',status='old',position='append')
+IF(transport_iter.ge.MAX_ITER_OUTER)THEN
+   write(23,*) '::::!!!!MAX ITER NUMBER REACHED!!!!::::'
+END IF
+if(transport_error.lt.ERROR_OUTER)then
+   write(23,*) 'Convergence achieved in', transport_iter, 'iterations'
+else
+   write(23,*) 'Outer iteration limit reached after', transport_iter, 'iterations'
+endif
+write(23,*) 'with error =', transport_error
+write(23,*) 'Current =',IDScurrent,ISDcurrent
+write(23,*) 'Balistic current =',IDScurrentb
+conductance  = abs( IDScurrent  )/( abs(mud-mus) )
+conductanceb = abs( IDScurrentb )/( abs(mud-mus) )
+write(23,*) 'Conductance=',conductance
+close(23)
+
+open(23,file=TRIM(outdir)//'bal_current_vg_'//TRIM(STRINGA(ss))//'.dat',status='old',POSITION='append')
+write(23,*) vg, ISDcurrent, IDScurrentB
+close(23)
+open(23,file=TRIM(outdir)//'bal_current_vd_'//TRIM(STRINGA(gg))//'.dat',status='old',POSITION='append')
+write(23,*) -mud, ISDcurrent, IDScurrentB
+close(23)
+
+
+
+if(phonons)then
+open(23,file=TRIM(outdir)//'scat_current_vg_'//TRIM(STRINGA(ss))//'.dat',status='old',POSITION='append')
+write(23,*) vg, ISDcurrent, IDScurrent
+close(23)
+open(23,file=TRIM(outdir)//'scat_current_vd_'//TRIM(STRINGA(gg))//'.dat',status='old',POSITION='append')
+write(23,*) -mud, ISDcurrent, IDScurrent
+close(23)
+end if
+endif
+
+END DO
+END DO
+END DO
+
+   DEALLOCATE(POT_3D)
+   DEALLOCATE(outer_pot3D_old)
+   DEALLOCATE(EC_3D)
+   DEALLOCATE(EV_3D)
+   DEALLOCATE(pot3D)
+   DEALLOCATE(plotpot)
+   DEALLOCATE(rho_3D_n)
+   DEALLOCATE(rho_3D_p)
+   DEALLOCATE(rho_n)
+   DEALLOCATE(rho_p)
+   DEALLOCATE(drho_3D_n)
+   DEALLOCATE(drho_3D_p)
+   DEALLOCATE(Fn)
+   DEALLOCATE(Fp)
+   DEALLOCATE(Hz)
+
+write(*,*)
+write(*,*)
+write(*,*) ' This is an open source software distributed under the CeCILL license.' 
+write(*,*) ' Please cite  '
+write(*,*) ' M. G. Pala, P. Giannozzi, and D. Esseni, Phys. Rev. B 102, 045410 (2020)'
+write(*,*) ' DOI: https://doi.org/10.1103/PhysRevB.102.045410'
+write(*,*)
+write(*,*)
+
+call gt_finalize()
+
+end program main

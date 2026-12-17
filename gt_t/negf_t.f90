@@ -450,9 +450,12 @@ if(phonons.and.proj)then
    !! On ne prend pas le duale sur tout l'espace car les élements du subspace aurait des composantes
    !! sur les éléments qu'on retire ce qui recréerait la divergence..
    !! On projete les elements de la base dans la base duale du subspace
-   nn=(fi_bnd-in_bnd+1)*nkx  
-   nni=1+(in_bnd-1)*nkx0
-   nnf=(in_bnd-1)*nkx0+nn
+   !nn=(fi_bnd-in_bnd+1)*nkx  
+   !nni=1+(in_bnd-1)*nkx0
+   !nnf=(in_bnd-1)*nkx0+nn
+   
+   nni=np_in;  nnf=np_fi; nn=nnf-nni+1
+
    write(*,*)'nn,nni,nnf =',nn,nni,nnf
    xx=1
    allocate(P_Nn(1:NMAX,1:nn,1:NMK)); P_Nn=0.0_dp
@@ -743,9 +746,9 @@ end if
 
      if (proj) then ! start computing sigma with projection
         
-     nn=(fi_bnd-in_bnd+1)*nkx  
-     nni=1+(in_bnd-1)*nkx0
-     nnf=(in_bnd-1)*nkx0+nn
+     !nn=(fi_bnd-in_bnd+1)*nkx  
+     !nni=1+(in_bnd-1)*nkx0
+     !nnf=(in_bnd-1)*nkx0+nn
         
 
       allocate(g_nn_l(nn,nn,ncx_d,NMK,Nop)); g_nn_l=0.0_dp
@@ -797,19 +800,19 @@ end if
             if(k_selec(jyz))then
                jmyz = ind_mk(jyz)
                do ii = 1,NNKYZ ! this is the idex of q_yz
-                 ! vec(:)=k_vec(:,jyz) - kq_vec(:,ii)
-                 ! iyz = 0 ! 
-                 ! if( abs(vec(2)) <= k_vec(2,NKYZ)+1.0d-3 .or. abs(vec(2)) >= 1.0_dp-k_vec(2,NKYZ)-1.0d-3 ) &
-                 !    iyz = ind_kyz( vec(2:3) ) ! index of k_yz' = k_yz - q_yz
-                 ! if( iyz > 0 )then
-                 ! if( k_selec(iyz) )then
-                 !    imyz = ind_mk(iyz)
-                 !    is = ii !!ind_kyz( kq_vec(2:3,ii) )
+                 vec(:)=k_vec(:,jyz) - kq_vec(:,ii)
+                  iyz = 0 ! 
+                  if( abs(vec(2)) <= k_vec(2,NKYZ)+1.0d-3 .or. abs(vec(2)) >= 1.0_dp-k_vec(2,NKYZ)-1.0d-3 ) &
+                     iyz = ind_kyz( vec(2:3) ) ! index of k_yz' = k_yz - q_yz
+                  if( iyz > 0 )then
+                  if( k_selec(iyz) )then
+                     imyz = ind_mk(iyz)
+                     is = ii !!ind_kyz( kq_vec(2:3,ii) )
 
-                 vec(:)=k_vec(:,jyz) - kq_vec(:,ii); iyz  = ind_kyz( vec(2:3) ) !   ! this is the idex of k_yz' = k_yz - q_yz
-                 imyz = ind_mk(iyz)
-                 if( k_selec(iyz)  )then 
-                    is = ind_kyz( kq_vec(2:3,ii) ) 
+                 !vec(:)=k_vec(:,jyz) - kq_vec(:,ii); iyz  = ind_kyz( vec(2:3) ) !   ! this is the idex of k_yz' = k_yz - q_yz
+                 !imyz = ind_mk(iyz)
+                 !if( k_selec(iyz)  )then 
+                 !   is = ind_kyz( kq_vec(2:3,ii) ) 
                   
                      do xx=1,ncx_d
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -914,7 +917,7 @@ end if
                         end if
                      end do !end xx
                   end if !end k_selec
-              ! end if ! iyz > 0
+               end if ! iyz > 0
                end do !end ii
             end if
          end do  !end jyz
@@ -963,11 +966,19 @@ end if
               jmyz = ind_mk(jyz)
               !
               do ii = 1,NNKYZ ! this is the idex of q_yz 
-                 !
-                 vec(:)=k_vec(:,jyz) - kq_vec(:,ii); iyz  = ind_kyz( vec(2:3) ) !   ! this is the idex of k_yz' = k_yz - q_yz
-                 imyz = ind_mk(iyz)
-                 if( k_selec(iyz)  )then 
-                    is = ind_kyz( kq_vec(2:3,ii) ) 
+                  vec(:)=k_vec(:,jyz) - kq_vec(:,ii)
+                  iyz = 0 ! 
+                  if( abs(vec(2)) <= k_vec(2,NKYZ)+1.0d-3 .or. abs(vec(2)) >= 1.0_dp-k_vec(2,NKYZ)-1.0d-3 ) &
+                     iyz = ind_kyz( vec(2:3) ) ! index of k_yz' = k_yz - q_yz
+                  if( iyz > 0 )then
+                  if( k_selec(iyz) )then
+                     imyz = ind_mk(iyz)
+                     is = ii !!ind_kyz( kq_vec(2:3,ii) )
+                     
+                 !                 vec(:)=k_vec(:,jyz) - kq_vec(:,ii); iyz  = ind_kyz( vec(2:3) ) !   ! this is the idex of k_yz' = k_yz - q_yz
+!                 imyz = ind_mk(iyz)
+!                 if( k_selec(iyz)  )then 
+!                    is = ind_kyz( kq_vec(2:3,ii) ) 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!! acoustic + optical phonons !!!!!!!!!!!!!!!!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1083,11 +1094,12 @@ end if
            
                  !  write(*,*) 'iyz=',iyz
               end if !end k_selec
-           end do !end ii
+           end if
+        end do !end ii
            !
-        end if
+     end if
         !write(*,*)
-     end do  !end jyz
+  end do  !end jyz
      !
   end DO  !end nee
   !$omp end do nowait
@@ -1277,12 +1289,13 @@ do iyz=1,NKYZ !loop over kyz
      do xx=1,ncx_d   
         SELECT CASE (chtype)
         CASE ('t')  
-           if(EN .ge. subband(nsolv+1,xx,imyz))then ! if(EN .ge. neutr(xx,imyz))then
+           !if(EN .ge. subband(nsolv+1,xx,imyz))then !
+           if(EN .ge. neutr(xx,imyz))then
               
               dosn_loc(1:NM(xx),1:NM(xx),xx)=dosn_loc(1:NM(xx),1:NM(xx),xx)+&
                    degeneracy(imyz)*w(ee)*(g_lesser_diag_local(1:NM(xx),1:NM(xx),xx))/(2.0_dp*pi)
               
-           else if(EN .lt. subband(nsolv,xx,imyz))then ! if(EN .lt. neutr(xx,imyz))then 
+           else if(EN .lt. neutr(xx,imyz))then 
               
               dosp_loc(1:NM(xx),1:NM(xx),xx)=dosp_loc(1:NM(xx),1:NM(xx),xx)+&
                    degeneracy(imyz)*w(ee)*(g_greater_diag_local(1:NM(xx),1:NM(xx),xx))/(2.0_dp*pi)
@@ -1290,7 +1303,7 @@ do iyz=1,NKYZ !loop over kyz
            end if
         
         CASE ('n')           
-           if(EN .ge. subband(nsolv+1,xx,imyz))then ! if(EN .ge. neutr(xx,imyz))then 
+           if(EN .ge. neutr(xx,imyz))then 
               
               dosn_loc(1:NM(xx),1:NM(xx),xx)=dosn_loc(1:NM(xx),1:NM(xx),xx)+&
                    degeneracy(imyz)*w(ee)*(g_lesser_diag_local(1:NM(xx),1:NM(xx),xx))/(2.0_dp*pi)
@@ -1299,7 +1312,7 @@ do iyz=1,NKYZ !loop over kyz
            
         CASE ('p')
            
-           if(EN .lt. subband(nsolv,xx,imyz))then !if(EN .lt. neutr(xx,imyz))then
+           if(EN .lt. neutr(xx,imyz))then
               
               dosp_loc(1:NM(xx),1:NM(xx),xx)=dosp_loc(1:NM(xx),1:NM(xx),xx)+&
                    degeneracy(imyz)*w(ee)*(g_greater_diag_local(1:NM(xx),1:NM(xx),xx))/(2.0_dp*pi)

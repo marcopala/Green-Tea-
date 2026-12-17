@@ -1385,8 +1385,19 @@ if (.not. dfpt) then
       write(*,*)" Pb wth ph and polarization: Phonons assume npol=1",npol
       stop
    end if
+      kq_vec=0.0_dp
+   do i=1,ncy
+      do j=1,ncz
+         kq_vec(2,i+(j-1)*ncy)=dble(i-1)/dble(ncy)
+         !!! refold in ]-0.5:0.5]
+         !!!!if( abs(kq_vec(2,i+(j-1)*ncy)) > 0.5_dp+1.0d-3 ) kq_vec(2,i+(j-1)*ncy)=(abs(kq_vec(2,i+(j-1)*ncy)) - 1.0_dp)
+         kq_vec(3,i+(j-1)*ncy)=dble(j-1)/dble(ncz)
+         !!! refold in ]-0.5:0.5]
+         !!!!if( abs(kq_vec(3,i+(j-1)*ncy)) > 0.5_dp+1.0d-3 ) kq_vec(3,i+(j-1)*ncy)=(abs(kq_vec(3,i+(j-1)*ncy)) - 1.0_dp)
+      end do
+   end do
    !
-   do jyz=1,NKyz ! index of q_yz
+   do jyz=1,NNKyz ! index of q_yz
      ! if(k_selec(jyz))then
       do iyz = 1,NKyz   ! index of k_yz
         ! if(k_selec(iyz))then
@@ -1397,10 +1408,10 @@ if (.not. dfpt) then
                allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(NM_mat(im),NM_mat(im),2))
                el_ph_mtrx(iyz,jx,jyz,im)%M=0.0_dp
                !
-               if(k_selec(jyz))then
-                  if(k_selec(iyz))then
-                    
-                  vec=( k_vec(:,iyz) - k_vec(:,jyz) )
+               !!!if(k_selec(jyz))then
+                   vec=( k_vec(:,iyz) - kq_vec(:,jyz) )
+                  if( k_selec(iyz) .and. ( abs(vec(2)) <= k_vec(2,NKYZ)+1.0d-3 .or. &
+                      abs(vec(2)) >= 1.0_dp-k_vec(2,NKYZ)-1.0d-3 ) )then 
                   jj = ind_kyz( vec(2:3) )   ! index of k_yz' = k_yz - q_yz 
                
                   allocate(C(nm,nm))
@@ -1474,7 +1485,7 @@ if (.not. dfpt) then
                deallocate(C)
                   
             end if
-         end if
+         !!!end if
       end do
 
    end do
@@ -1482,6 +1493,111 @@ if (.not. dfpt) then
 end do
 
 end if ! if not dfpt
+
+!!$if (.not. dfpt) then
+!!$   !
+!!$   ip=1 !!! no polarization is assumed
+!!$   if(npol /= 1)then
+!!$      write(*,*)" Pb wth ph and polarization: Phonons assume npol=1",npol
+!!$      stop
+!!$   end if
+!!$   !
+!!$   do jyz=1,NKyz ! index of q_yz
+!!$     ! if(k_selec(jyz))then
+!!$      do iyz = 1,NKyz   ! index of k_yz
+!!$        ! if(k_selec(iyz))then
+!!$                       
+!!$            nn=nqx-1
+!!$            do jx=1,nqx
+!!$               
+!!$               allocate(el_ph_mtrx(iyz,jx,jyz,im)%M(NM_mat(im),NM_mat(im),2))
+!!$               el_ph_mtrx(iyz,jx,jyz,im)%M=0.0_dp
+!!$               !
+!!$               if(k_selec(jyz))then
+!!$                  if(k_selec(iyz))then
+!!$                    
+!!$                  vec=( k_vec(:,iyz) - k_vec(:,jyz) )
+!!$                  jj = ind_kyz( vec(2:3) )   ! index of k_yz' = k_yz - q_yz 
+!!$               
+!!$                  allocate(C(nm,nm))
+!!$                  C=0.0_dp                  
+!!$                  if(k_selec(jj))then
+!!$                     allocate(D(nm,nm,nrx)); D=0.0_dp
+!!$                  !$omp parallel default(none) private(ix,n,m) &
+!!$                  !$omp shared(in_bnd,fi_bnd,nkx0,nkx,nrx,nm,ngt,im,nband_val,ip,jj,iyz,jx,nn,kx_vec,PSIBB,D)
+!!$                  
+!!$                  !$omp do 
+!!$                     do ix=1,Nrx
+!!$                        do m=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!,1,NM
+!!$                           do n=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!1,NM
+!!$                              D(n,m,ix)=zdotc(ngt,PSIBB(iyz,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,n),1, &
+!!$                                   PSIBB(jj,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,m),1) * &
+!!$                                   exp( -cmplx(0.0_dp,1.0_dp) * ( kx_vec(iyz,im)%n(n) - kx_vec(jj,im)%n(m) - dble(2*(jx-1)-dble(nn))/dble(2*nn)  ) * &
+!!$                                   2.0_dp*pi*dble(ix-1)/dble(Nrx) )
+!!$                           end do
+!!$                        end do
+!!$                     end do
+!!$                     !$omp end do
+!!$                     !$omp end parallel
+!!$                  
+!!$                  do ix=1,Nrx
+!!$                     C(1:nm,1:nm) = C(1:nm,1:nm) + D(1:nm,1:nm,ix)
+!!$                  end do
+!!$                  deallocate(D)
+!!$               end if
+!!$               !
+!!$               do j=1,NM
+!!$                  do i=1,NM
+!!$                     el_ph_mtrx(iyz,jx,jyz,im)%M(i,j,1)=C(i,j)
+!!$                  end do
+!!$               end do
+!!$               !
+!!$               C=0.0_dp
+!!$               if(k_selec(jj))then
+!!$                  if( sqrt( (2.0_dp*pi) * sqrt( (dble(2*(jx-1) - nn)/dble(2*nn)/ac1)**2 + (k_vec(2,jyz)/ac2)**2 + (k_vec(3,jyz)/ac3)**2 ) ) > 0.0_dp ) then
+!!$                  allocate(D(nm,nm,nrx))
+!!$                  !$omp parallel default(none) private(ix,n,m) &
+!!$                  !$omp shared(in_bnd,fi_bnd,nkx0,nkx,nrx,nm,ngt,im,nband_val,ip,jj,iyz,jyz,jx,nn,ac1,ac2,ac3,kx_vec,k_vec,PSIBB,D)
+!!$                  
+!!$                  !$omp do 
+!!$                  do ix=1,Nrx
+!!$                     do m=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!1,NM
+!!$                        do n=1,nm!1+(in_bnd-1)*nkx0,(in_bnd-1)*nkx0+(fi_bnd-in_bnd+1)*nkx!1,NM
+!!$                           !!$omp atomic
+!!$                           D(n,m,ix)=zdotc(ngt,PSIBB(iyz,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,n),1, &
+!!$                                PSIBB(jj,im)%H(1+(ix-1)*NGt+(ip-1)*Ngt*nrx:ngt+(ix-1)*NGt+(ip-1)*Ngt*nrx,m),1) * &
+!!$                                exp( -cmplx(0.0_dp,1.0_dp) * ( kx_vec(iyz,im)%n(n) - kx_vec(jj,im)%n(m) - dble(2*(jx-1)-nn)/dble(2*nn)  ) * &
+!!$                                2.0_dp*pi*dble(ix-1)/dble(Nrx) )  & 
+!!$                                /  sqrt( (2.0_dp*pi) * sqrt( (dble(2*(jx-1) - nn)/dble(2*nn)/ac1)**2 + (k_vec(2,jyz)/ac2)**2 + (k_vec(3,jyz)/ac3)**2 ) )
+!!$                        end do
+!!$                     end do
+!!$                  end do
+!!$                  !$omp end do
+!!$                  !$omp end parallel
+!!$                  do ix=1,Nrx
+!!$                     C(:,:)=C(:,:) +  D(:,:,ix)
+!!$                  end do
+!!$                  deallocate(D)
+!!$                  end if
+!!$               end if
+!!$               
+!!$               do j=1,NM
+!!$                  do i=1,NM
+!!$                     el_ph_mtrx(iyz,jx,jyz,im)%M(i,j,2)=C(i,j)
+!!$                  end do
+!!$               end do
+!!$               
+!!$               deallocate(C)
+!!$                  
+!!$            end if
+!!$         end if
+!!$      end do
+!!$
+!!$   end do
+!!$   
+!!$end do
+!!$
+!!$end if ! if not dfpt
 
 t2=SECNDS(t1)
 WRITE(*,*)'Time spent to compute the el-ph matrix (s)',t2
